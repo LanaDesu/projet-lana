@@ -4,7 +4,7 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import { CloudOff, FileUp, Plus, Save, Trash2 } from "lucide-react";
 import { useStore, snapshot, readJSONFile, uid } from "@/lib/store";
 import { currentPool, pullsFrom } from "@/lib/forecast";
-import { parseWishHistory } from "@/lib/importers";
+import { parseWishFile, mergeWishes, wishStats } from "@/lib/importers";
 import { Section, Field, NumInput, fmt, Empty, Tip } from "@/components/kit";
 
 function ResourceCards({ gameId, gs }) {
@@ -91,14 +91,18 @@ function SyncPanel({ gameId, game, gs }) {
     e.target.value = "";
     if (!f) return;
     try {
-      const res = parseWishHistory(await readJSONFile(f), gameId);
+      const parsed = parseWishFile(await readJSONFile(f), gameId);
+      const { wishes, added } = mergeWishes(gs.wishes || [], parsed);
+      const stats = wishStats(wishes, gameId);
       update((s) => {
         const g = s.games[gameId];
-        for (const [k, v] of Object.entries(res.banners)) if (g.pity[k]) g.pity[k] = { count: v.pity, guaranteed: v.guaranteed };
+        g.wishes = wishes;
+        for (const [k, v] of Object.entries(stats)) if (g.pity[k]) g.pity[k] = { count: v.pity, guaranteed: v.guaranteed };
+        for (const w of wishes) if (w.rank >= 4) g.owned[w.name] = true;
         g.lastSync = { method: "import UIGF", at: new Date().toISOString() };
-        g.wishImport = { at: new Date().toISOString(), total: res.total, fiveStars: res.fiveStars, banners: res.banners };
+        delete g.wishImport;
       });
-      toast.success(`${res.total} vœux importés — pity mis à jour`, { description: Object.entries(res.banners).map(([k, v]) => `${k} : ${v.pity} (dernier 5★ : ${v.last5 || "—"})`).join(" · ") });
+      toast.success(`${added} nouveau(x) vœu(x) ajouté(s) · ${wishes.length} au total`, { description: "Pity mis à jour pour les bannières présentes dans le fichier. Détails : onglet Bannières › Mes vœux." });
     } catch (err) { toast.error(err.message); }
   };
   return (
@@ -121,13 +125,7 @@ function SyncPanel({ gameId, game, gs }) {
           <button className="btn btn-sm" disabled={!canImport} style={{ opacity: canImport ? 1 : 0.4 }} onClick={() => ref.current.click()} data-testid="import-wish-btn">Importer</button>
           <input ref={ref} type="file" accept=".json" hidden onChange={onFile} data-testid="import-wish-input" />
         </div>
-        {gs.wishImport && (
-          <div className="p-3 rounded-xl text-xs space-y-1" style={{ background: "color-mix(in srgb, var(--text) 4%, transparent)" }} data-testid="wish-import-summary">
-            <div className="font-semibold text-sm">Historique importé · {gs.wishImport.total} vœux</div>
-            <div>{gs.wishImport.fiveStars.length} 5★ · moyenne {gs.wishImport.fiveStars.length ? Math.round(gs.wishImport.fiveStars.reduce((a, f) => a + f.pity, 0) / gs.wishImport.fiveStars.length) : "—"} vœux par 5★</div>
-            <div className="muted">{gs.wishImport.fiveStars.slice(-8).reverse().map((f) => `${f.name} (${f.pity})`).join(" · ") || "Aucun 5★"}</div>
-          </div>
-        )}
+        {gs.wishes?.length > 0 && <div className="text-xs" data-testid="wish-import-summary">Historique conservé : <b>{gs.wishes.length}</b> vœux (consultable dans Bannières › Mes vœux).</div>}
         <div className="text-xs muted">Dernière synchronisation : <span className="font-mono">{gs.lastSync ? `${new Date(gs.lastSync.at).toLocaleString("fr-FR")} · ${gs.lastSync.method}` : "jamais"}</span>. Aucun mot de passe de compte de jeu n'est demandé ni stocké.</div>
       </div>
     </Section>

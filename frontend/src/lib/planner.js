@@ -3,6 +3,18 @@ import * as H from "@/data/hsr";
 import * as P from "@/data/p5x";
 
 export const DATA = { genshin: G, hsr: H, p5x: P };
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+export function defaultPlan(gameId, charId, customChar) {
+  const g = gameId === "genshin" && !customChar;
+  return {
+    id: uid(), charId, customChar: customChar || null, owned: false, goalId: "", targetDate: "",
+    current: { level: g ? "1" : 1, talents: [1, 1, 1], weapon: "", weaponLevel: 1 },
+    target: { level: g ? "90" : 80, talents: [10, 10, 10], weapon: "", weaponLevel: 90, gear: "" },
+    custom: [], checked: {}, ownedGear: {},
+  };
+}
+
 export const DAY_NAMES = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
 
 // community estimates (editable later) — clearly labelled in UI

@@ -1,4 +1,5 @@
 import { GAMES } from "@/lib/games";
+import { allBanners, itemHistory, phaseOf } from "@/lib/bannerData";
 import { pullStats, probWithin } from "@/lib/gachaMath";
 import { currentPool, pullsFrom, project, daysUntil, daysToReach } from "@/lib/forecast";
 
@@ -9,8 +10,13 @@ export function goalCalc(gameId, gs, goal) {
   const count = Math.max(0, Math.min(rules.hard - 1, Math.round(pity.count || 0)));
   const stats = pullStats(rules, count, pity.guaranteed, Math.max(1, Math.min(7, Math.round(goal.copies || 1))));
   const available = pullsFrom(currentPool(gs, rules.key), gs.pullCost);
-  const banner = gs.banners.find((b) => b.id === goal.bannerId);
-  const date = goal.targetDate || banner?.start || null;
+  const banner = allBanners(gs).find((b) => b.id === goal.bannerId);
+  const hist = itemHistory(gs, goal.name);
+  const estDate = !goal.targetDate && !banner && hist?.upcoming ? hist.upcoming.start : null;
+  const est = !goal.targetDate && !banner && !estDate && hist?.estimate && !hist.estimate.overdue ? hist.estimate.date : null;
+  const bannerDate = banner ? (phaseOf(banner) === "current" ? banner.end : banner.start) : null;
+  const date = goal.targetDate || bannerDate || estDate || (est ? `${est.getFullYear()}-${String(est.getMonth() + 1).padStart(2, "0")}-${String(est.getDate()).padStart(2, "0")}` : null);
+  const dateKind = goal.targetDate ? "cible" : banner ? (banner.dateEstimated || banner.status === "estimation" ? "estimation" : banner.status) : estDate ? "officiel" : est ? "estimation" : null;
   const days = daysUntil(date);
   const atDate = days != null && days >= 0
     ? Object.fromEntries(["base", "normal", "optimistic"].map((t) => {
@@ -19,7 +25,7 @@ export function goalCalc(gameId, gs, goal) {
       }))
     : null;
   return {
-    rules, stats, available, banner, date, days, atDate,
+    rules, stats, available, banner, date, dateKind, hist, days, atDate,
     remaining: Math.max(0, stats.expected - available),
     remainingWorst: Math.max(0, stats.worst - available),
     probNow: probWithin(stats.cdf, available),

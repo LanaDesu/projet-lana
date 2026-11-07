@@ -2,19 +2,9 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Plus, UserPlus } from "lucide-react";
 import { useStore, uid } from "@/lib/store";
-import { DATA, planItems, planProgress } from "@/lib/planner";
+import { DATA, planItems, planProgress, defaultPlan } from "@/lib/planner";
 import { Section, Avatar, Bar, Empty, Field, pct } from "@/components/kit";
 import PlanDetail from "@/pages/game/PlanDetail";
-
-function defaultPlan(gameId, charId, customChar) {
-  const g = gameId === "genshin" && !customChar;
-  return {
-    id: uid(), charId, customChar: customChar || null, owned: false, goalId: "", targetDate: "",
-    current: { level: g ? "1" : 1, talents: [1, 1, 1], weapon: "", weaponLevel: 1 },
-    target: { level: g ? "90" : 80, talents: [10, 10, 10], weapon: "", weaponLevel: 90, gear: "" },
-    custom: [], checked: {}, ownedGear: {},
-  };
-}
 
 function AddPlan({ gameId, gs, onAdded }) {
   const { update } = useStore();

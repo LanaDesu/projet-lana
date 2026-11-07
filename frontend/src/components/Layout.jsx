@@ -2,6 +2,7 @@ import { NavLink } from "react-router-dom";
 import { LayoutDashboard, Settings, Sparkles } from "lucide-react";
 import { GAMES } from "@/lib/games";
 import { useStore } from "@/lib/store";
+import GameLogo from "@/components/GameLogo";
 
 const Item = ({ to, children, testid, color }) => (
   <NavLink to={to} end data-testid={testid}
@@ -29,8 +30,7 @@ export default function Layout({ children }) {
         <div className="label px-3 pt-5 pb-2">Jeux</div>
         {state.settings.enabledGames.map((id) => (
           <Item key={id} to={`/game/${id}`} testid={`nav-game-${id}`} color={GAMES[id].accent}>
-            <span className="w-7 h-7 rounded-md flex items-center justify-center text-[10px] font-display font-bold"
-              style={{ background: `${GAMES[id].accent}22`, color: GAMES[id].accent, border: `1px solid ${GAMES[id].accent}55` }}>{GAMES[id].short}</span>
+            <GameLogo id={id} size={26} />
             <span className="truncate">{GAMES[id].name}</span>
           </Item>
         ))}

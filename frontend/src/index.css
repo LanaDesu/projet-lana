@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Anton&family=Chakra+Petch:wght@500;600;700&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap");
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -109,3 +109,30 @@ select.inp option { background: var(--bg2); }
 .theme-p5x .skew { transform: skewX(-8deg); }
 .theme-hsr .panel { border-radius: 18px; }
 input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px; }
+
+/* ---------- per-game identities ---------- */
+.game-bg { position: absolute; inset: 0 0 auto 0; height: 560px; background-size: cover; background-position: center 30%; z-index: 0; pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0,0,0,.55) 45%, transparent 100%); mask-image: linear-gradient(to bottom, #000 0%, rgba(0,0,0,.55) 45%, transparent 100%); }
+.game-fx { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+.game-title { font-family: "Chakra Petch", sans-serif; }
+
+.theme-genshin .game-title { font-family: "Cinzel", serif; letter-spacing: .04em; text-shadow: 0 2px 24px rgba(232,192,125,.35); }
+.theme-genshin .panel { border-color: rgba(232,192,125,.14); box-shadow: inset 0 1px 0 rgba(232,192,125,.18); }
+.theme-genshin .panel h3 { font-family: "Cinzel", serif; }
+.theme-genshin .game-fx { background: radial-gradient(1000px 400px at 20% 0%, rgba(95,183,201,.10), transparent 70%); }
+
+.theme-hsr .game-title { letter-spacing: .12em; text-transform: uppercase; text-shadow: 0 0 18px rgba(143,211,255,.45); }
+.theme-hsr .panel { border-color: rgba(143,211,255,.14); box-shadow: 0 0 0 1px rgba(182,156,255,.04), inset 0 1px 0 rgba(143,211,255,.2); }
+.theme-hsr .game-fx { background-image: linear-gradient(rgba(143,211,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(143,211,255,.05) 1px, transparent 1px); background-size: 48px 48px; -webkit-mask-image: linear-gradient(to bottom, #000, transparent 70%); mask-image: linear-gradient(to bottom, #000, transparent 70%); }
+.theme-hsr .tab-active { text-shadow: 0 0 12px var(--accent); }
+
+.theme-p5x .game-title { font-family: "Anton", sans-serif; font-weight: 400; text-transform: uppercase; font-style: italic; letter-spacing: .02em; transform: skewX(-6deg) rotate(-1.5deg); display: inline-block; background: #fff; color: #0a0b10; padding: 0 14px; box-shadow: 6px 6px 0 var(--accent); }
+.theme-p5x .panel { border-radius: 2px; border-color: rgba(255,45,61,.25); box-shadow: 4px 4px 0 rgba(255,45,61,.18); }
+.theme-p5x .panel h3 { font-family: "Anton", sans-serif; font-weight: 400; text-transform: uppercase; letter-spacing: .04em; }
+.theme-p5x .game-fx { background-image: radial-gradient(rgba(255,255,255,.06) 1px, transparent 1.4px); background-size: 9px 9px; -webkit-mask-image: linear-gradient(to bottom, #000, transparent 60%); mask-image: linear-gradient(to bottom, #000, transparent 60%); }
+.theme-p5x .game-tabs .tab { transform: skewX(-12deg); transition: background-color .2s, color .2s, transform .2s; }
+.theme-p5x .game-tabs .tab:hover { transform: skewX(-12deg) translateY(-2px); }
+.theme-p5x .game-tabs .tab-active { background: var(--accent); color: #fff; border-color: #fff; }
+.theme-p5x .btn { border-radius: 2px; }
+.theme-p5x .btn-primary { background: var(--accent); color: #fff; box-shadow: 3px 3px 0 #fff; }
+.theme-p5x .chip { border-radius: 2px; }

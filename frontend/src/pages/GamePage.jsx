@@ -2,15 +2,18 @@ import { useState } from "react";
 import { useParams, Navigate } from "react-router-dom";
 import { GAMES } from "@/lib/games";
 import { useStore } from "@/lib/store";
+import GameLogo from "@/components/GameLogo";
 import ResourcesTab from "@/pages/game/ResourcesTab";
 import GoalsTab from "@/pages/game/GoalsTab";
+import BannersTab from "@/pages/game/BannersTab";
 import ForecastTab from "@/pages/game/ForecastTab";
 import DailiesTab from "@/pages/game/DailiesTab";
 import PlannerTab from "@/pages/game/PlannerTab";
 
 const TABS = [
   { id: "resources", label: "Ressources", C: ResourcesTab },
-  { id: "goals", label: "Bannières & objectifs", C: GoalsTab },
+  { id: "banners", label: "Bannières", C: BannersTab },
+  { id: "goals", label: "Objectifs", C: GoalsTab },
   { id: "forecast", label: "Prévisions", C: ForecastTab },
   { id: "planner", label: "Personnages & farming", C: PlannerTab },
   { id: "dailies", label: "Missions & rappels", C: DailiesTab },
@@ -26,20 +29,25 @@ export default function GamePage() {
   const gs = state.games[gameId];
   const T = TABS.find((t) => t.id === tab).C;
   return (
-    <div className={`relative min-h-full theme-${gameId}`} style={{ "--accent": game.accent, "--accent2": game.accent2 }} data-testid={`game-page-${gameId}`}>
+    <div className={`relative min-h-full theme-${gameId}`} style={{ "--accent": state.settings.accents?.[gameId] || game.accent, "--accent2": game.accent2 }} data-testid={`game-page-${gameId}`}>
+      <div className="game-bg" style={{ backgroundImage: `url(${process.env.PUBLIC_URL}/bg/${gameId}.jpg)`, opacity: state.settings.bgOpacity ?? 0.55 }} />
+      <div className="game-fx" />
       <div className="glow-bg" />
       <div className="relative p-8 max-w-[1500px] mx-auto">
         <header className="flex items-end justify-between gap-4 flex-wrap rise">
-          <div>
+          <div className="flex items-center gap-5">
+            <GameLogo id={gameId} size={64} />
+            <div>
             <div className="label accent">{game.tagline}</div>
-            <h1 className={`font-display text-4xl font-bold mt-1 ${gameId === "p5x" ? "italic uppercase" : ""}`}>{game.name}</h1>
+            <h1 className="game-title text-4xl font-bold mt-1">{game.name}</h1>
             <p className="text-sm muted mt-1">
               {gs.lastSync ? `Dernière mise à jour : ${new Date(gs.lastSync.at).toLocaleString("fr-FR")} (${gs.lastSync.method})` : "Aucune donnée saisie pour l'instant"}
             </p>
+            </div>
           </div>
           {game.unverified && <span className="chip chip-warn" data-testid="unverified-badge">Règles et données du jeu non vérifiées : modifiables</span>}
         </header>
-        <nav className="flex gap-1 mt-6 border-b overflow-x-auto" style={{ borderColor: "var(--line)" }}>
+        <nav className="game-tabs flex gap-1 mt-6 border-b overflow-x-auto" style={{ borderColor: "var(--line)" }}>
           {TABS.map((t) => (
             <button key={t.id} className={`tab ${tab === t.id ? "tab-active" : ""}`} onClick={() => setTab(t.id)} data-testid={`tab-${t.id}`}>{t.label}</button>
           ))}

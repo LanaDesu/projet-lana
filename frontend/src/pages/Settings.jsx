@@ -4,6 +4,7 @@ import { Download, RotateCcw, Upload } from "lucide-react";
 import { GAMES, GAME_IDS } from "@/lib/games";
 import { useStore, exportJSON, readJSONFile, validateBackup, defaultState } from "@/lib/store";
 import { Section, Field, NumInput } from "@/components/kit";
+import GameLogo from "@/components/GameLogo";
 
 function Rules({ id }) {
   const { state, update } = useStore();
@@ -18,13 +19,38 @@ function Rules({ id }) {
       {gs.bannerRules.map((b, i) => (
         <div key={b.key} className="grid grid-cols-2 md:grid-cols-6 gap-2 items-end mb-2">
           <div className="text-sm font-semibold md:col-span-1">{b.label}</div>
-          <Field label="Taux base %"><NumInput step="0.1" value={+(b.base * 100).toFixed(2)} onChange={(v) => set(i, "base", v / 100)} /></Field>
+          <Field label="Taux base %"><NumInput int={false} step="0.1" value={+(b.base * 100).toFixed(2)} onChange={(v) => set(i, "base", v / 100)} /></Field>
           <Field label="Soft pity"><NumInput value={b.softStart} onChange={(v) => set(i, "softStart", v)} /></Field>
           <Field label="Pity max"><NumInput value={b.hard} onChange={(v) => set(i, "hard", Math.max(1, v))} testid={`hard-${id}-${b.key}`} /></Field>
-          <Field label="% vedette"><NumInput value={Math.round(b.winRate * 1000) / 10} onChange={(v) => set(i, "winRate", Math.min(100, v) / 100)} /></Field>
+          <Field label="% vedette"><NumInput int={false} value={Math.round(b.winRate * 1000) / 10} onChange={(v) => set(i, "winRate", Math.min(100, v) / 100)} /></Field>
           <label className="text-xs flex items-center gap-2 pb-2"><input type="checkbox" checked={b.verified} onChange={(e) => set(i, "verified", e.target.checked)} /> Vérifié</label>
         </div>
       ))}
+    </div>
+  );
+}
+
+function GameTheme({ id }) {
+  const { state, update } = useStore();
+  const onLogo = (e) => {
+    const f = e.target.files?.[0]; e.target.value = "";
+    if (!f) return;
+    if (f.size > 300 * 1024) return toast.error("Logo trop lourd (max 300 Ko)");
+    const r = new FileReader();
+    r.onload = () => update((s) => { s.settings.logos = { ...(s.settings.logos || {}), [id]: r.result }; });
+    r.readAsDataURL(f);
+  };
+  return (
+    <div className="p-3 rounded-xl border flex items-center gap-3" style={{ borderColor: "var(--line)" }} data-testid={`theme-card-${id}`}>
+      <GameLogo id={id} size={40} />
+      <div className="flex-1 min-w-0">
+        <div className="text-sm font-semibold truncate">{GAMES[id].name}</div>
+        <div className="flex items-center gap-2 mt-1.5">
+          <input type="color" value={state.settings.accents?.[id] || GAMES[id].accent} onChange={(e) => update((s) => { s.settings.accents = { ...(s.settings.accents || {}), [id]: e.target.value }; })} className="w-7 h-7 rounded bg-transparent" title="Couleur d'accent" data-testid={`accent-${id}`} />
+          <label className="btn btn-sm cursor-pointer">Logo<input type="file" accept="image/*" hidden onChange={onLogo} data-testid={`logo-input-${id}`} /></label>
+          {(state.settings.logos?.[id] || state.settings.accents?.[id]) && <button className="btn btn-sm btn-ghost" onClick={() => update((s) => { delete s.settings.logos?.[id]; delete s.settings.accents?.[id]; })}>Défaut</button>}
+        </div>
+      </div>
     </div>
   );
 }
@@ -51,6 +77,12 @@ export default function SettingsPage() {
             ))}</div>
           </Field>
         </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-5">
+          {GAME_IDS.map((id) => <GameTheme key={id} id={id} />)}
+        </div>
+        <Field label={`Intensité du fond d'écran (${Math.round((state.settings.bgOpacity ?? 0.55) * 100)} %)`}>
+          <input type="range" min="0" max="1" step="0.05" value={state.settings.bgOpacity ?? 0.55} onChange={(e) => update((s) => { s.settings.bgOpacity = Number(e.target.value); })} data-testid="bg-opacity" />
+        </Field>
       </Section>
       <Section title="Sauvegarde locale">
         <p className="text-sm muted mb-4">Toutes les données sont stockées sur cet appareil. Exportez-les pour les sauvegarder ou les transférer.</p>

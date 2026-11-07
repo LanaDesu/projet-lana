@@ -21,6 +21,9 @@ function defaultGame(g) {
     dailies: { cycle: null, done: {} },
     notified: null,
     banners: [],
+    bannerDb: null,
+    owned: {},
+    wishes: [],
     goals: [],
     plans: [],
     inventory: {},
@@ -38,14 +41,24 @@ export function defaultState() {
   };
 }
 
+function migrateGame(g) {
+  g.banners = g.banners.map((b) => (Array.isArray(b.items) ? b : {
+    ...b, status: b.status || "officiel", source: "manuel",
+    items: b.featured ? [{ id: b.featured, name: b.featured, rarity: 5, kind: b.type === "weapon" || b.type === "lc" ? "weapon" : "char" }] : [],
+  }));
+  g.goals = g.goals.map((x) => ({ priority: "important", owned: false, kind: x.bannerKey === "char" ? "char" : "weapon", ...x }));
+  return g;
+}
+
 function load() {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return defaultState();
     const s = JSON.parse(raw);
     const d = defaultState();
-    for (const id of GAME_IDS) s.games[id] = { ...d.games[id], ...(s.games[id] || {}) };
+    for (const id of GAME_IDS) s.games[id] = migrateGame({ ...d.games[id], ...(s.games[id] || {}) });
     s.settings = { ...d.settings, ...s.settings };
+    s.settings.enabledGames = s.settings.enabledGames.filter((g) => GAME_IDS.includes(g));
     return s;
   } catch {
     return defaultState();
@@ -112,5 +125,7 @@ export function validateBackup(obj) {
     for (const k of ["resourceDefs", "bannerRules", "income", "dailyTasks", "banners", "goals", "plans", "history"]) if (!Array.isArray(g[k])) throw new Error(`Sauvegarde incomplète (${id}.${k})`);
   }
   if (!Array.isArray(obj.reminders) || !Array.isArray(obj.settings.enabledGames)) throw new Error("Sauvegarde incomplète (paramètres)");
+  obj.settings.enabledGames = obj.settings.enabledGames.filter((g) => GAME_IDS.includes(g));
+  for (const id of GAME_IDS) obj.games[id] = migrateGame({ ...defaultState().games[id], ...obj.games[id] });
   return obj;
 }

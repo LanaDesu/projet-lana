@@ -5,6 +5,9 @@ import { useStore, toggleDaily } from "@/lib/store";
 import { currentPool, pullsFrom, project, daysUntil, fmtDate } from "@/lib/forecast";
 import { nextReset, fmtCountdown } from "@/lib/reset";
 import { goalCalc } from "@/lib/goals";
+import { allBanners, phaseOf } from "@/lib/bannerData";
+import { prio } from "@/lib/goalOps";
+import GameLogo from "@/components/GameLogo";
 import { Panel, Section, Bar, Gauge, fmt, pct, Empty } from "@/components/kit";
 
 function GameCard({ id }) {
@@ -71,9 +74,10 @@ function GameCard({ id }) {
 export default function Dashboard() {
   const { state } = useStore();
   const ids = state.settings.enabledGames;
-  const goals = ids.flatMap((id) => state.games[id].goals.map((g) => ({ id, g, c: goalCalc(id, state.games[id], g) })));
-  const banners = ids.flatMap((id) => state.games[id].banners.map((b) => ({ id, b, d: daysUntil(b.start), e: daysUntil(b.end) })))
-    .filter((x) => x.e == null || x.e >= 0).sort((a, b) => (a.d ?? 999) - (b.d ?? 999));
+  const goals = ids.flatMap((id) => state.games[id].goals.map((g) => ({ id, g, c: goalCalc(id, state.games[id], g) })))
+    .sort((a, b) => prio(a.g.priority).rank - prio(b.g.priority).rank || (a.g.owned - b.g.owned) || ((a.c.days ?? 9999) - (b.c.days ?? 9999)));
+  const banners = ids.flatMap((id) => allBanners(state.games[id]).filter((b) => ["current", "upcoming"].includes(phaseOf(b))).map((b) => ({ id, b, d: daysUntil(b.start), e: daysUntil(b.end) })))
+    .sort((a, b) => (a.d ?? 999) - (b.d ?? 999));
   const plans = ids.flatMap((id) => state.games[id].plans.length);
   return (
     <div className="p-8 max-w-[1500px] mx-auto space-y-6" data-testid="dashboard-page">
@@ -85,13 +89,13 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 stagger">{ids.map((id) => <GameCard key={id} id={id} />)}</div>
       <div className="grid grid-cols-1 xl:grid-cols-5 gap-5">
         <Section title={<span className="flex items-center gap-2"><Target size={18} /> Objectifs actuels</span>} className="xl:col-span-3" testid="dash-goals">
-          {goals.length === 0 ? <Empty>Aucun objectif. Ajoutez-en depuis l'onglet « Bannières & objectifs » d'un jeu.</Empty> : (
+          {goals.length === 0 ? <Empty>Aucun objectif. Ajoutez-en depuis l'onglet « Bannières » ou « Objectifs » d'un jeu.</Empty> : (
             <div className="space-y-3">
               {goals.map(({ id, g, c }) => (
                 <div key={g.id} className="flex items-center gap-4 p-3 rounded-xl" style={{ "--accent": GAMES[id].accent, "--accent2": GAMES[id].accent2, background: "color-mix(in srgb, var(--text) 3%, transparent)" }} data-testid={`dash-goal-${g.id}`}>
                   <Gauge value={c.progress} size={64} />
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2"><span className="chip chip-accent">{GAMES[id].short}</span><span className="font-semibold truncate">{g.name}</span></div>
+                    <div className="flex items-center gap-2 flex-wrap"><GameLogo id={id} size={20} /><span className="font-semibold truncate">{g.name}</span><span className={`chip ${prio(g.priority).cls}`}>{prio(g.priority).label}</span>{g.owned && <span className="chip chip-ok">Possédé</span>}{c.days != null && c.days >= 0 && <span className="chip">J-{c.days}{c.dateKind === "estimation" ? " · ESTIMATION" : ""}</span>}</div>
                     <div className="text-xs muted mt-1">{c.available} / ~{c.stats.expected} inv. (moyenne) · pire cas {c.stats.worst} · {c.remaining > 0 ? `${c.remaining} restantes` : "objectif atteignable"}</div>
                     {c.atDate && <div className="text-xs mt-1"><TrendingUp size={12} className="inline accent" /> Au {fmtDate(c.date)} : {c.atDate.normal.pulls} inv. · {pct(c.atDate.normal.prob)} de chances</div>}
                   </div>
@@ -103,14 +107,14 @@ export default function Dashboard() {
         <Section title={<span className="flex items-center gap-2"><CalendarClock size={18} /> Prochaines bannières</span>} className="xl:col-span-2" testid="dash-banners">
           {banners.length === 0 ? <Empty>Aucune bannière enregistrée. Aucune source officielle n'étant disponible, ajoutez-les manuellement ou importez-les.</Empty> : (
             <div className="space-y-2">
-              {banners.slice(0, 8).map(({ id, b, d }) => (
+              {banners.slice(0, 10).map(({ id, b, d, e }) => (
                 <div key={b.id} className="flex items-center gap-3 text-sm py-2 border-b last:border-0" style={{ borderColor: "var(--line)" }}>
                   <span className="w-1.5 h-8 rounded-full" style={{ background: GAMES[id].accent }} />
                   <div className="flex-1 min-w-0">
-                    <div className="font-semibold truncate">{b.featured || b.name}</div>
-                    <div className="text-xs muted">{GAMES[id].short} · {fmtDate(b.start)}</div>
+                    <div className="font-semibold truncate">{b.items.filter((i) => i.rarity === 5).map((i) => i.name).join(" · ") || b.name}</div>
+                    <div className="text-xs muted">{GAMES[id].short} · {fmtDate(b.start)} → {fmtDate(b.end)}{b.dateEstimated || b.status === "estimation" ? " · ESTIMATION" : b.status === "leak" ? " · leak" : ""}</div>
                   </div>
-                  <span className="font-display font-semibold" style={{ color: GAMES[id].accent }}>{d == null ? "?" : d <= 0 ? "En cours" : `J-${d}`}</span>
+                  <span className="font-display font-semibold" style={{ color: GAMES[id].accent }}>{d == null ? "?" : d <= 0 ? `En cours · ${e} j` : `J-${d}`}</span>
                 </div>
               ))}
             </div>

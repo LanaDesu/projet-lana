@@ -3,34 +3,53 @@ const STANDARD_5 = {
   hsr: ["Bailu", "Bronya", "Clara", "Gepard", "Himeko", "Welt", "Yanqing"],
 };
 const TYPES = {
-  genshin: { char: ["301", "400"], weapon: ["302"] },
-  hsr: { char: ["11"], lc: ["12"] },
+  genshin: { char: ["301", "400"], weapon: ["302"], chronicled: ["500"], standard: ["200"], beginner: ["100"] },
+  hsr: { char: ["11"], lc: ["12"], standard: ["1"], beginner: ["2"] },
 };
+export const TYPE_LABELS = { char: "Personnage", weapon: "Arme", lc: "Cône de lumière", chronicled: "Chroniques", standard: "Permanente", beginner: "Débutant" };
 
 const byId = (a, b) => (a.id.length - b.id.length) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 function extractList(json, gameId) {
-  if (gameId === "genshin" && Array.isArray(json.hk4e)) return json.hk4e[0]?.list || [];
-  if (gameId === "hsr" && Array.isArray(json.hkrpg)) return json.hkrpg[0]?.list || [];
+  if (gameId === "genshin" && Array.isArray(json.hk4e)) return json.hk4e.flatMap((a) => a.list || []);
+  if (gameId === "hsr" && Array.isArray(json.hkrpg)) return json.hkrpg.flatMap((a) => a.list || []);
   return json.list || [];
 }
 
-// Parses UIGF v3/v4 or SRGF exports and returns pity per banner type.
-export function parseWishHistory(json, gameId) {
+// Normalizes UIGF v3/v4 or SRGF records to {id, name, rank, kind, type, time}
+export function parseWishFile(json, gameId) {
   const types = TYPES[gameId];
   if (!types) throw new Error("Import non supporté pour ce jeu");
   const list = extractList(json, gameId);
   if (!list.length) throw new Error("Aucun historique trouvé dans le fichier");
-  const result = { total: list.length, banners: {}, fiveStars: [] };
-  for (const [key, codes] of Object.entries(types)) {
-    const items = list.filter((x) => codes.includes(String(x.gacha_type))).sort(byId);
+  const typeOf = (code) => Object.keys(types).find((k) => types[k].includes(String(code)));
+  return list.filter((x) => x.id && typeOf(x.gacha_type)).map((x) => ({
+    id: String(x.id), name: x.name, rank: Number(x.rank_type), kind: /arme|weapon|cône|light cone/i.test(x.item_type || "") ? "weapon" : "char",
+    type: typeOf(x.gacha_type), time: x.time,
+  }));
+}
+
+export function mergeWishes(prev, next) {
+  const map = new Map(prev.map((w) => [w.id, w]));
+  let added = 0;
+  for (const w of next) if (!map.has(w.id)) { map.set(w.id, w); added++; }
+  return { wishes: [...map.values()].sort(byId), added };
+}
+
+// per banner type: pity, guarantee, list of 5★ with their pity
+export function wishStats(wishes, gameId) {
+  const out = {};
+  for (const type of Object.keys(TYPES[gameId] || {})) {
+    const items = wishes.filter((w) => w.type === type);
+    if (!items.length) continue;
     let count = 0, last5 = null;
-    for (const it of items) {
-      count++;
-      if (String(it.rank_type) === "5") { result.fiveStars.push({ name: it.name, pity: count, time: it.time, banner: key }); last5 = it; count = 0; }
-    }
-    const guaranteed = key === "char" && last5 ? STANDARD_5[gameId].includes(last5.name) : false;
-    result.banners[key] = { pity: count, guaranteed, last5: last5?.name || null, pulls: items.length };
+    const five = [];
+    for (const w of items) { count++; if (w.rank === 5) { five.push({ name: w.name, pity: count, time: w.time }); last5 = w; count = 0; } }
+    out[type] = {
+      total: items.length, pity: count, five,
+      guaranteed: type === "char" && last5 ? STANDARD_5[gameId].includes(last5.name) : false,
+      avg: five.length ? Math.round(five.reduce((a, f) => a + f.pity, 0) / five.length) : null,
+    };
   }
-  return result;
+  return out;
 }

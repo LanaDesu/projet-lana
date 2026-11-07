@@ -1,118 +1,63 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { CalendarPlus, Plus, Trash2, Download, Upload } from "lucide-react";
-import { useStore, uid, exportJSON, readJSONFile } from "@/lib/store";
-import { daysUntil } from "@/lib/forecast";
+import { Play, Plus, Trash2 } from "lucide-react";
+import { useStore } from "@/lib/store";
+import { TIERS } from "@/lib/games";
 import { goalCalc } from "@/lib/goals";
+import { allBanners, phaseOf, itemCatalog } from "@/lib/bannerData";
+import { addGoalFromItem, removeGoal, setOwned, findGoal, PRIORITIES, prio } from "@/lib/goalOps";
+import { simulateSequence } from "@/lib/simulate";
+import { fmtDate } from "@/lib/forecast";
 import { Section, Field, NumInput, Gauge, Bar, Empty, pct, fmt } from "@/components/kit";
 
-function bannerError(b) {
-  if (!b.name && !b.featured) return "Nom ou vedette requis";
-  if (!b.start) return "Date de début requise";
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(b.start) || (b.end && !/^\d{4}-\d{2}-\d{2}$/.test(b.end))) return "Format de date invalide (AAAA-MM-JJ)";
-  if (b.end && b.end < b.start) return "La date de fin doit être postérieure au début";
-  return null;
-}
-
-function BannerForm({ gs, onAdd }) {
-  const [f, setF] = useState({ name: "", featured: "", type: gs.bannerRules[0].key, start: "", end: "" });
-  return (
-    <div className="grid grid-cols-2 md:grid-cols-6 gap-2 items-end">
-      <Field label="Nom"><input className="inp" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="ex. Version 6.1 — Phase 1" data-testid="banner-name-input" /></Field>
-      <Field label="Vedette"><input className="inp" value={f.featured} onChange={(e) => setF({ ...f, featured: e.target.value })} placeholder="Personnage / arme" data-testid="banner-featured-input" /></Field>
-      <Field label="Type"><select className="inp" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} data-testid="banner-type-select">{gs.bannerRules.map((b) => <option key={b.key} value={b.key}>{b.label}</option>)}</select></Field>
-      <Field label="Début"><input type="date" className="inp" value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} data-testid="banner-start-input" /></Field>
-      <Field label="Fin"><input type="date" className="inp" value={f.end} onChange={(e) => setF({ ...f, end: e.target.value })} data-testid="banner-end-input" /></Field>
-      <button className="btn btn-primary" data-testid="add-banner-btn" onClick={() => { const err = bannerError(f); if (err) return toast.error(err); onAdd({ ...f, id: uid() }); setF({ ...f, name: "", featured: "" }); }}><CalendarPlus size={15} /> Ajouter</button>
-    </div>
-  );
-}
-
-function Banners({ gameId, gs }) {
-  const { update } = useStore();
-  const imp = async (e) => {
-    const file = e.target.files?.[0]; e.target.value = "";
-    if (!file) return;
-    try {
-      const list = await readJSONFile(file);
-      if (!Array.isArray(list)) throw new Error("Format attendu : liste de bannières");
-      const bad = list.findIndex((b) => bannerError(b || {}));
-      if (bad >= 0) throw new Error(`Bannière n°${bad + 1} : ${bannerError(list[bad] || {})}`);
-      update((s) => { s.games[gameId].banners.push(...list.map((b) => ({ id: uid(), name: b.name || "", featured: b.featured || "", type: b.type || "char", start: b.start || "", end: b.end || "" }))); });
-      toast.success(`${list.length} bannières importées`);
-    } catch (err) { toast.error(err.message); }
-  };
-  const sorted = [...gs.banners].sort((a, b) => (a.start || "9").localeCompare(b.start || "9"));
-  return (
-    <Section title="Bannières connues" testid="banners-section"
-      right={<div className="flex gap-2">
-        <label className="btn btn-sm cursor-pointer"><Upload size={13} /> Importer<input type="file" accept=".json" hidden onChange={imp} data-testid="import-banners-input" /></label>
-        <button className="btn btn-sm" onClick={() => exportJSON(gs.banners.map(({ id, ...b }) => b), `banners-${gameId}.json`)} data-testid="export-banners-btn"><Download size={13} /> Exporter</button>
-      </div>}>
-      <p className="text-xs muted mb-4">Aucune source officielle exploitable : saisissez les bannières annoncées (ou importez une liste JSON <span className="font-mono">[{"{name, featured, type, start, end}"}]</span>). Aucune date n'est inventée.</p>
-      <BannerForm gs={gs} onAdd={(b) => update((s) => { s.games[gameId].banners.push(b); })} />
-      <div className="mt-4 space-y-2">
-        {sorted.length === 0 && <Empty testid="banners-empty">Aucune bannière enregistrée.</Empty>}
-        {sorted.map((b) => {
-          const d = daysUntil(b.start), e = daysUntil(b.end);
-          const status = e != null && e < 0 ? ["Terminée", ""] : d != null && d <= 0 ? ["En cours", "chip-ok"] : d != null ? [`Dans ${d} j`, "chip-accent"] : ["Date inconnue", "chip-warn"];
-          return (
-            <div key={b.id} className="flex items-center gap-3 p-3 rounded-xl border" style={{ borderColor: "var(--line)" }} data-testid={`banner-row-${b.id}`}>
-              <div className="flex-1 min-w-0">
-                <div className="font-semibold truncate">{b.featured || b.name}</div>
-                <div className="text-xs muted">{b.name} · {gs.bannerRules.find((r) => r.key === b.type)?.label} · {b.start || "?"} → {b.end || "?"}</div>
-              </div>
-              <span className={`chip ${status[1]}`}>{status[0]}</span>
-              <button className="btn btn-ghost btn-sm btn-danger" onClick={() => update((s) => { const g = s.games[gameId]; g.goals.forEach((x) => { if (x.bannerId === b.id) { x.bannerId = ""; if (!x.targetDate) x.targetDate = b.start; } }); g.banners = g.banners.filter((x) => x.id !== b.id); })} data-testid={`delete-banner-${b.id}`}><Trash2 size={14} /></button>
-            </div>
-          );
-        })}
-      </div>
-    </Section>
-  );
-}
+const DateTag = ({ kind }) => kind === "estimation" ? <span className="chip chip-bad !py-0">ESTIMATION</span> : kind === "leak" ? <span className="chip chip-warn !py-0">Leak</span> : kind === "officiel" ? <span className="chip chip-ok !py-0">Officiel</span> : kind === "cible" ? <span className="chip !py-0">Date cible</span> : null;
 
 function GoalCard({ gameId, gs, goal }) {
   const { update } = useStore();
   const c = goalCalc(gameId, gs, goal);
   const setG = (fn) => update((s) => { fn(s.games[gameId].goals.find((x) => x.id === goal.id)); });
+  const p = prio(goal.priority);
+  const upcoming = allBanners(gs).filter((b) => ["current", "upcoming"].includes(phaseOf(b)));
   return (
-    <div className="rounded-xl border p-4" style={{ borderColor: "var(--line)" }} data-testid={`goal-card-${goal.id}`}>
-      <div className="flex gap-4 items-start">
-        <Gauge value={c.progress} size={86} sub="vers la moyenne" testid={`goal-gauge-${goal.id}`} />
+    <div className="rounded-xl border p-4" style={{ borderColor: goal.priority === "absolue" ? "var(--accent)" : "var(--line)", opacity: goal.owned ? 0.7 : 1 }} data-testid={`goal-card-${goal.id}`}>
+      <div className="flex gap-4 items-start flex-wrap md:flex-nowrap">
+        <Gauge value={goal.owned ? 1 : c.progress} size={86} sub={goal.owned ? "possédé" : "vers la moyenne"} testid={`goal-gauge-${goal.id}`} />
         <div className="flex-1 min-w-0">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <div className="font-display text-lg font-semibold truncate">{goal.name}</div>
-            <button className="btn btn-ghost btn-sm btn-danger" onClick={() => update((s) => { s.games[gameId].goals = s.games[gameId].goals.filter((x) => x.id !== goal.id); })} data-testid={`delete-goal-${goal.id}`}><Trash2 size={14} /></button>
+            <span className={`chip ${p.cls}`}>{p.label}</span>
+            {goal.owned && <span className="chip chip-ok">Possédé</span>}
+            {goal.planId && <span className="chip">Plan de préparation lié</span>}
+            <div className="flex-1" />
+            <button className="btn btn-ghost btn-sm btn-danger" onClick={() => update((s) => removeGoal(s, gameId, goal.id))} data-testid={`delete-goal-${goal.id}`}><Trash2 size={14} /></button>
           </div>
-          <div className="flex gap-2 items-center mt-1 mb-1 flex-wrap">
-            <span className="text-[11px] muted">Exemplaires</span>
-            <div className="w-20"><NumInput min={1} max={7} value={goal.copies} onChange={(v) => setG((g) => { g.copies = v; })} testid={`goal-edit-copies-${goal.id}`} /></div>
-            <span className="text-[11px] muted">Date cible</span>
-            <input type="date" className="inp !w-40" value={goal.targetDate || ""} onChange={(e) => setG((g) => { g.targetDate = e.target.value; })} data-testid={`goal-edit-date-${goal.id}`} />
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-2 mt-2 items-end">
+            <Field label="Priorité"><select className="inp" value={goal.priority} onChange={(e) => setG((g) => { g.priority = e.target.value; })} data-testid={`goal-priority-${goal.id}`}>{PRIORITIES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></Field>
+            <Field label="Bannière"><select className="inp" value={goal.bannerId} onChange={(e) => setG((g) => { g.bannerId = e.target.value; })} data-testid={`goal-banner-${goal.id}`}><option value="">— aucune —</option>{upcoming.map((b) => <option key={b.id} value={b.id}>{b.items.filter((i) => i.rarity === 5).map((i) => i.name).join(" / ") || b.name} ({fmtDate(b.start)})</option>)}</select></Field>
+            <Field label="Date cible"><input type="date" className="inp" value={goal.targetDate || ""} onChange={(e) => setG((g) => { g.targetDate = e.target.value; })} data-testid={`goal-edit-date-${goal.id}`} /></Field>
+            <Field label="Exemplaires"><NumInput min={1} max={7} value={goal.copies} onChange={(v) => setG((g) => { g.copies = v; })} testid={`goal-edit-copies-${goal.id}`} /></Field>
+            <label className="flex items-center gap-2 text-sm pb-2"><input type="checkbox" checked={!!goal.owned} onChange={(e) => update((s) => setOwned(s, gameId, goal.name, e.target.checked))} data-testid={`goal-owned-${goal.id}`} /> Déjà possédé</label>
           </div>
-          <div className="text-xs muted">{c.rules.label} · {goal.copies} exemplaire(s) · pity {gs.pity[c.rules.key]?.count || 0}{gs.pity[c.rules.key]?.guaranteed ? " · garanti" : ""}</div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mt-3 text-sm">
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-2 mt-3 text-sm">
             <div><div className="label">Disponibles</div><div className="font-display text-xl font-bold accent" data-testid={`goal-available-${goal.id}`}>{c.available}</div></div>
             <div><div className="label">Moyenne</div><div className="font-display text-xl font-bold">{c.stats.expected}</div></div>
             <div><div className="label">90 % de chances</div><div className="font-display text-xl font-bold">{c.stats.p90}</div></div>
             <div><div className="label">Pire cas</div><div className="font-display text-xl font-bold">{c.stats.worst}</div></div>
+            <div><div className="label">Date</div><div className="text-sm font-semibold">{c.date ? fmtDate(c.date) : "—"} <DateTag kind={c.dateKind} /></div><div className="text-xs muted">{c.days != null ? (c.days >= 0 ? `J-${c.days}` : `il y a ${-c.days} j`) : ""}</div></div>
           </div>
-          <div className="mt-3 text-sm">
-            Restant : <b data-testid={`goal-remaining-${goal.id}`}>{c.remaining}</b> inv. (moyenne) · <b>{c.remainingWorst}</b> (garanti) · chance actuelle <b>{pct(c.probNow)}</b>
+          <div className="mt-2 text-sm">
+            Ressources nécessaires (moyenne) : <b>{fmt(c.stats.expected * gs.pullCost)}</b> monnaie · restant <b data-testid={`goal-remaining-${goal.id}`}>{c.remaining}</b> inv. ({fmt(c.remaining * gs.pullCost)}) · garanti <b>{c.remainingWorst}</b> · pity {gs.pity[c.rules.key]?.count || 0}{gs.pity[c.rules.key]?.guaranteed ? " (garanti)" : ""} · chance actuelle <b>{pct(c.probNow)}</b>
           </div>
-          {c.atDate ? (
+          {c.atDate && (
             <div className="mt-3 grid grid-cols-3 gap-2">
-              {[["base", "Prudent"], ["normal", "Normal"], ["optimistic", "Optimiste"]].map(([k, l]) => (
-                <div key={k} className="rounded-lg p-2" style={{ background: "color-mix(in srgb, var(--text) 4%, transparent)" }}>
-                  <div className="text-[10px] muted uppercase">{l} · J-{c.days}</div>
-                  <div className="text-sm"><b>{c.atDate[k].pulls}</b> inv. · <span className="accent">{pct(c.atDate[k].prob)}</span></div>
-                  <Bar value={c.atDate[k].prob} />
+              {TIERS.map((t) => (
+                <div key={t.id} className="rounded-lg p-2" style={{ background: "color-mix(in srgb, var(--text) 4%, transparent)" }}>
+                  <div className="text-[10px] muted uppercase">{t.label} · J-{c.days}</div>
+                  <div className="text-sm"><b>{c.atDate[t.id].pulls}</b> inv. · <span className="accent">{pct(c.atDate[t.id].prob)}</span></div>
+                  <Bar value={c.atDate[t.id].prob} />
                 </div>
               ))}
             </div>
-          ) : (
-            <div className="text-xs muted mt-2">{c.daysToExpected == null ? "Configurez vos revenus pour estimer un délai." : c.daysToExpected === 0 ? "Vous avez déjà la moyenne nécessaire." : `Moyenne atteinte dans ~${c.daysToExpected} jours (scénario normal).`} Ajoutez une date pour une estimation à la sortie.</div>
           )}
         </div>
       </div>
@@ -120,36 +65,97 @@ function GoalCard({ gameId, gs, goal }) {
   );
 }
 
-function Goals({ gameId, gs }) {
+function AddGoal({ gameId, gs }) {
   const { update } = useStore();
-  const [f, setF] = useState({ name: "", bannerKey: gs.bannerRules[0].key, copies: 1, bannerId: "", targetDate: "" });
+  const catalog = itemCatalog(gs).filter((i) => i.rarity === 5);
+  const [name, setName] = useState("");
+  const [kind, setKind] = useState("char");
   const add = () => {
-    const b = gs.banners.find((x) => x.id === f.bannerId);
-    const name = f.name || b?.featured || b?.name;
-    if (!name) return toast.error("Indiquez un nom ou une bannière");
-    if (gs.goals.some((g) => g.name === name && g.bannerKey === (b?.type || f.bannerKey))) return toast.error("Cet objectif existe déjà");
-    update((s) => { s.games[gameId].goals.push({ ...f, name, bannerKey: b?.type || f.bannerKey, id: uid() }); });
-    setF({ ...f, name: "" });
+    const n = name.trim();
+    if (!n) return toast.error("Indiquez un nom");
+    const item = catalog.find((i) => i.name.toLowerCase() === n.toLowerCase()) || { id: n.toLowerCase().replace(/\W+/g, "-"), name: n, rarity: 5, kind };
+    const upcoming = allBanners(gs).find((b) => ["current", "upcoming"].includes(phaseOf(b)) && b.items.some((i) => i.name === item.name));
+    if (findGoal(gs, item.name)) return toast.error("Cet objectif existe déjà");
+    update((s) => { addGoalFromItem(s, gameId, item, upcoming); });
     toast.success("Objectif enregistré");
+    setName("");
   };
   return (
-    <Section title="Mes objectifs" testid="goals-section">
-      <div className="grid grid-cols-2 md:grid-cols-6 gap-2 items-end mb-4">
-        <Field label="Objectif"><input className="inp" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Nom" data-testid="goal-name-input" /></Field>
-        <Field label="Bannière liée"><select className="inp" value={f.bannerId} onChange={(e) => setF({ ...f, bannerId: e.target.value })} data-testid="goal-banner-select"><option value="">—</option>{gs.banners.map((b) => <option key={b.id} value={b.id}>{b.featured || b.name}</option>)}</select></Field>
-        <Field label="Type"><select className="inp" value={f.bannerKey} onChange={(e) => setF({ ...f, bannerKey: e.target.value })} data-testid="goal-type-select">{gs.bannerRules.map((b) => <option key={b.key} value={b.key}>{b.label}</option>)}</select></Field>
-        <Field label="Exemplaires"><NumInput min={1} max={7} value={f.copies} onChange={(v) => setF({ ...f, copies: Math.max(1, Math.min(7, v)) })} testid="goal-copies-input" /></Field>
-        <Field label="Date cible"><input type="date" className="inp" value={f.targetDate} onChange={(e) => setF({ ...f, targetDate: e.target.value })} data-testid="goal-date-input" /></Field>
-        <button className="btn btn-primary" onClick={add} data-testid="add-goal-btn"><Plus size={15} /> Ajouter</button>
-      </div>
-      <div className="space-y-3">
-        {gs.goals.length === 0 && <Empty testid="goals-empty">Aucun objectif. Les calculs tiennent compte du pity, de la garantie et des règles de la bannière.</Empty>}
-        {gs.goals.map((g) => <GoalCard key={g.id} gameId={gameId} gs={gs} goal={g} />)}
+    <div className="flex gap-2 flex-wrap items-end">
+      <Field label="Personnage ou arme"><input className="inp !w-72" list={`catalog-${gameId}`} value={name} onChange={(e) => setName(e.target.value)} placeholder="Nom (suggestions depuis les bannières)" data-testid="goal-name-input" /></Field>
+      <datalist id={`catalog-${gameId}`}>{catalog.map((i) => <option key={i.id + i.name} value={i.name} />)}</datalist>
+      <Field label="Type"><select className="inp !w-36" value={kind} onChange={(e) => setKind(e.target.value)} data-testid="goal-kind-select"><option value="char">Personnage</option><option value="weapon">{gameId === "hsr" ? "Cône" : "Arme"}</option></select></Field>
+      <button className="btn btn-primary" onClick={add} data-testid="add-goal-btn"><Plus size={15} /> Ajouter</button>
+      <span className="text-xs muted pb-2">Astuce : ajoutez-les aussi directement depuis l'onglet Bannières.</span>
+    </div>
+  );
+}
+
+function Comparison({ gameId, gs, goals }) {
+  const rows = goals.map((g) => ({ g, c: goalCalc(gameId, gs, g) }));
+  return (
+    <Section title="Comparaison des objectifs" testid="goals-comparison">
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead><tr className="text-left">{["Objectif", "Priorité", "Date de bannière", "Dernière apparition", "Nécessaire (moy. / 90 %)", "Disponible", "Chances à la date"].map((h) => <th key={h} className="label py-2 pr-3">{h}</th>)}</tr></thead>
+          <tbody>{rows.map(({ g, c }) => (
+            <tr key={g.id} className="border-t" style={{ borderColor: "var(--line)" }} data-testid={`compare-row-${g.id}`}>
+              <td className="py-2.5 font-semibold">{g.name}{g.owned && <span className="chip chip-ok !py-0 ml-1">Possédé</span>}</td>
+              <td><span className={`chip ${prio(g.priority).cls}`}>{prio(g.priority).label}</span></td>
+              <td>{c.date ? fmtDate(c.date) : "—"} <DateTag kind={c.dateKind} /></td>
+              <td className="text-xs">{c.hist ? `${fmtDate(c.hist.last.end || c.hist.last.start)}${c.hist.sinceLast != null ? ` (${c.hist.sinceLast} j)` : ""}` : "—"}</td>
+              <td className="font-mono">{c.stats.expected} / {c.stats.p90} inv.<div className="text-[11px] muted">{fmt(c.stats.expected * gs.pullCost)} monnaie</div></td>
+              <td className="font-mono">{c.available}</td>
+              <td>{c.atDate ? <span className="accent font-semibold">{pct(c.atDate.normal.prob)}</span> : <span className="muted text-xs">date requise</span>}</td>
+            </tr>
+          ))}</tbody>
+        </table>
       </div>
     </Section>
   );
 }
 
+function Simulation({ gameId, game, gs, goals }) {
+  const [tier, setTier] = useState("normal");
+  const [res, setRes] = useState(null);
+  const dated = goals.filter((g) => !g.owned).map((g) => ({ ...g, date: goalCalc(gameId, gs, g).date })).filter((g) => g.date);
+  return (
+    <Section title="Simulation sur plusieurs bannières successives" testid="goals-simulation"
+      right={<div className="flex gap-2"><select className="inp !w-36" value={tier} onChange={(e) => { setTier(e.target.value); setRes(null); }} data-testid="sim-tier">{TIERS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select>
+        <button className="btn btn-primary" disabled={dated.length === 0} onClick={() => setRes(simulateSequence(gs, game, dated, tier))} data-testid="run-sim-btn"><Play size={14} /> Simuler</button></div>}>
+      <p className="text-xs muted mb-3">2 000 tirages simulés selon les règles du jeu (pity, soft pity, 50/50 et garantie conservés d'une bannière à l'autre). Les invocations utilisées pour un objectif ne sont plus disponibles pour les suivants. Objectifs datés et non possédés : {dated.length}.</p>
+      {!res ? <Empty>Lancez la simulation pour voir vos chances d'obtenir chaque objectif dans l'ordre chronologique.</Empty> : (
+        <div className="space-y-2" data-testid="sim-results">
+          {res.rows.map((r, k) => (
+            <div key={r.goal.id} className="grid grid-cols-[24px_1fr_120px_140px_160px] gap-3 items-center text-sm">
+              <span className="font-display font-bold accent">{k + 1}</span>
+              <span className="font-semibold truncate">{r.goal.name} <span className="text-xs muted">· {fmtDate(r.goal.date)}</span></span>
+              <span className="text-xs muted">{r.budget} inv. cumulées</span>
+              <span className="text-xs muted">~{r.avgSpent} utilisées en moy.</span>
+              <div><div className="flex justify-between text-xs"><span>Chance</span><b className="accent">{pct(r.prob)}</b></div><Bar value={r.prob} /></div>
+            </div>
+          ))}
+          <div className="text-sm pt-2 border-t" style={{ borderColor: "var(--line)" }}>Probabilité de <b>tout</b> obtenir : <b className="accent" data-testid="sim-all">{pct(res.all)}</b></div>
+        </div>
+      )}
+    </Section>
+  );
+}
+
 export default function GoalsTab(props) {
-  return <div className="space-y-5"><Goals {...props} /><Banners {...props} /></div>;
+  const { gs } = props;
+  const goals = [...gs.goals].sort((a, b) => prio(a.priority).rank - prio(b.priority).rank || (a.owned - b.owned));
+  return (
+    <div className="space-y-5">
+      <Section title="Mes objectifs" testid="goals-section">
+        <AddGoal {...props} />
+        <div className="space-y-3 mt-4">
+          {goals.length === 0 && <Empty testid="goals-empty">Aucun objectif. Sélectionnez des personnages depuis l'onglet Bannières ou ajoutez-les ici.</Empty>}
+          {goals.map((g) => <GoalCard key={g.id} {...props} goal={g} />)}
+        </div>
+      </Section>
+      {goals.length > 1 && <Comparison {...props} goals={goals} />}
+      {goals.length > 0 && <Simulation {...props} goals={goals} />}
+    </div>
+  );
 }
