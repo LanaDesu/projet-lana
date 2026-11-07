@@ -1,0 +1,123 @@
+import { Link } from "react-router-dom";
+import { CalendarClock, CheckCircle2, Circle, Target, TrendingUp } from "lucide-react";
+import { GAMES } from "@/lib/games";
+import { useStore } from "@/lib/store";
+import { currentPool, pullsFrom, project, daysUntil } from "@/lib/forecast";
+import { nextReset, fmtCountdown } from "@/lib/reset";
+import { goalCalc } from "@/lib/goals";
+import { Panel, Section, Bar, Gauge, fmt, pct, Empty } from "@/components/kit";
+
+function GameCard({ id }) {
+  const { state, update } = useStore();
+  const game = GAMES[id], gs = state.games[id];
+  const pool = currentPool(gs, "char");
+  const pulls = pullsFrom(pool, gs.pullCost);
+  const pending = gs.dailyTasks.filter((t) => !gs.dailies.done[t.id]);
+  const pity = gs.pity.char || { count: 0 };
+  return (
+    <div className={`panel p-5 relative overflow-hidden theme-${id}`} style={{ "--accent": game.accent, "--accent2": game.accent2 }} data-testid={`dash-card-${id}`}>
+      <div className="glow-bg" />
+      <div className="relative">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <div className="label accent">{game.tagline}</div>
+            <Link to={`/game/${id}`} className="font-display text-xl font-bold hover:underline">{game.name}</Link>
+          </div>
+          <span className="chip">{gs.lastSync ? `Sync. ${new Date(gs.lastSync.at).toLocaleDateString("fr-FR")}` : "Jamais synchronisé"}</span>
+        </div>
+        <div className="flex items-end gap-6 mt-5">
+          <div>
+            <div className="font-display text-4xl font-bold accent" data-testid={`dash-pulls-${id}`}>{fmt(pulls)}</div>
+            <div className="text-xs muted">invocations disponibles</div>
+          </div>
+          <div className="text-sm space-y-0.5 pb-1">
+            <div><span className="font-mono">{fmt(pool.currency)}</span> <span className="muted">{gs.resourceDefs[0].label.toLowerCase()}+</span></div>
+            <div><span className="font-mono">{fmt(pool.tickets)}</span> <span className="muted">tickets</span></div>
+            <div><span className="muted">Pity</span> <span className="font-mono">{pity.count}</span>{pity.guaranteed && <span className="chip chip-accent ml-2">Garanti</span>}</div>
+          </div>
+        </div>
+        <div className="grid grid-cols-3 gap-2 mt-5">
+          {[7, 15, 30].map((d) => (
+            <div key={d} className="rounded-lg p-2.5" style={{ background: "color-mix(in srgb, var(--text) 4%, transparent)" }}>
+              <div className="text-[10px] muted uppercase tracking-wider">J+{d}</div>
+              <div className="font-display font-semibold">{fmt(project(gs, game, d, "normal").pulls)} <span className="text-xs muted">inv.</span></div>
+            </div>
+          ))}
+        </div>
+        <div className="mt-5">
+          <div className="flex items-center justify-between mb-2">
+            <span className="label">Missions du jour</span>
+            <span className="text-[11px] muted">Reset dans {fmtCountdown(nextReset(gs.resetTime) - new Date())}</span>
+          </div>
+          <div className="space-y-1">
+            {gs.dailyTasks.map((t) => {
+              const done = !!gs.dailies.done[t.id];
+              return (
+                <button key={t.id} className="flex items-center gap-2 text-sm w-full text-left hover:opacity-80" data-testid={`dash-daily-${id}-${t.id}`}
+                  onClick={() => update((s) => { s.games[id].dailies.done[t.id] = !done; })}>
+                  {done ? <CheckCircle2 size={15} className="accent" /> : <Circle size={15} className="muted" />}
+                  <span className={done ? "line-through muted" : ""}>{t.label}</span>
+                </button>
+              );
+            })}
+          </div>
+          {pending.length === 0 && <div className="text-xs mt-2" style={{ color: "var(--ok)" }}>Tout est terminé pour aujourd'hui.</div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function Dashboard() {
+  const { state } = useStore();
+  const ids = state.settings.enabledGames;
+  const goals = ids.flatMap((id) => state.games[id].goals.map((g) => ({ id, g, c: goalCalc(id, state.games[id], g) })));
+  const banners = ids.flatMap((id) => state.games[id].banners.map((b) => ({ id, b, d: daysUntil(b.start), e: daysUntil(b.end) })))
+    .filter((x) => (x.e ?? x.d ?? 0) >= 0).sort((a, b) => (a.d ?? 999) - (b.d ?? 999));
+  const plans = ids.flatMap((id) => state.games[id].plans.length);
+  return (
+    <div className="p-8 max-w-[1500px] mx-auto space-y-6" data-testid="dashboard-page">
+      <header className="rise">
+        <div className="label">Vue d'ensemble</div>
+        <h1 className="font-display text-4xl font-bold mt-1">Tableau de bord</h1>
+        <p className="muted text-sm mt-1">{new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })} · {ids.length} comptes suivis · {plans.reduce((a, b) => a + b, 0)} plans de personnages</p>
+      </header>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 stagger">{ids.map((id) => <GameCard key={id} id={id} />)}</div>
+      <div className="grid grid-cols-1 xl:grid-cols-5 gap-5">
+        <Section title={<span className="flex items-center gap-2"><Target size={18} /> Objectifs actuels</span>} className="xl:col-span-3" testid="dash-goals">
+          {goals.length === 0 ? <Empty>Aucun objectif. Ajoutez-en depuis l'onglet « Bannières & objectifs » d'un jeu.</Empty> : (
+            <div className="space-y-3">
+              {goals.map(({ id, g, c }) => (
+                <div key={g.id} className="flex items-center gap-4 p-3 rounded-xl" style={{ "--accent": GAMES[id].accent, "--accent2": GAMES[id].accent2, background: "color-mix(in srgb, var(--text) 3%, transparent)" }} data-testid={`dash-goal-${g.id}`}>
+                  <Gauge value={c.progress} size={64} />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2"><span className="chip chip-accent">{GAMES[id].short}</span><span className="font-semibold truncate">{g.name}</span></div>
+                    <div className="text-xs muted mt-1">{c.available} / ~{c.stats.expected} inv. (moyenne) · pire cas {c.stats.worst} · {c.remaining > 0 ? `${c.remaining} restantes` : "objectif atteignable"}</div>
+                    {c.atDate && <div className="text-xs mt-1"><TrendingUp size={12} className="inline accent" /> Au {new Date(c.date).toLocaleDateString("fr-FR")} : {c.atDate.normal.pulls} inv. · {pct(c.atDate.normal.prob)} de chances</div>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Section>
+        <Section title={<span className="flex items-center gap-2"><CalendarClock size={18} /> Prochaines bannières</span>} className="xl:col-span-2" testid="dash-banners">
+          {banners.length === 0 ? <Empty>Aucune bannière enregistrée. Aucune source officielle n'étant disponible, ajoutez-les manuellement ou importez-les.</Empty> : (
+            <div className="space-y-2">
+              {banners.slice(0, 8).map(({ id, b, d }) => (
+                <div key={b.id} className="flex items-center gap-3 text-sm py-2 border-b last:border-0" style={{ borderColor: "var(--line)" }}>
+                  <span className="w-1.5 h-8 rounded-full" style={{ background: GAMES[id].accent }} />
+                  <div className="flex-1 min-w-0">
+                    <div className="font-semibold truncate">{b.featured || b.name}</div>
+                    <div className="text-xs muted">{GAMES[id].short} · {b.start ? new Date(b.start).toLocaleDateString("fr-FR") : "date inconnue"}</div>
+                  </div>
+                  <span className="font-display font-semibold" style={{ color: GAMES[id].accent }}>{d == null ? "?" : d <= 0 ? "En cours" : `J-${d}`}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </Section>
+      </div>
+      <Panel className="text-xs muted">Prévisions calculées avec le scénario « Normal » et vos sources de revenus configurées. Les données sont saisies ou importées : aucune donnée n'est récupérée automatiquement sans source officielle.</Panel>
+    </div>
+  );
+}

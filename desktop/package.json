@@ -1,0 +1,26 @@
+{
+  "name": "gachadesk",
+  "productName": "GachaDesk",
+  "version": "1.0.0",
+  "description": "Suivi des ressources et objectifs d'invocation — Genshin Impact, Honkai: Star Rail, Persona 5: The Phantom X",
+  "main": "main.js",
+  "author": "GachaDesk",
+  "scripts": {
+    "build:web": "cd ../frontend && yarn install && cross-env PUBLIC_URL=. GENERATE_SOURCEMAP=false yarn build",
+    "copy:web": "node prepare.js",
+    "start": "npm run build:web && npm run copy:web && electron .",
+    "dist": "npm run build:web && npm run copy:web && electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "cross-env": "^7.0.3",
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "app.gachadesk.desktop",
+    "productName": "GachaDesk",
+    "files": ["main.js", "web/**/*"],
+    "win": { "target": "nsis" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true }
+  }
+}
