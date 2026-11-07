@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { GAMES, GAME_IDS } from "@/lib/games";
 import { cycleKey, nextReset } from "@/lib/reset";
 import { notify } from "@/lib/notify";
@@ -12,6 +12,7 @@ function advance(at, repeat, now) {
 
 export function useReminders() {
   const { state, update } = useStore();
+  const [, setNow] = useState(0);
   const ref = useRef(state);
   ref.current = state;
   useEffect(() => {
@@ -31,10 +32,11 @@ export function useReminders() {
         }
       }
       for (const r of s.reminders) {
-        if (r.fired || new Date(r.at) > now) continue;
+        if (r.fired || new Date(r.at) > now || !s.settings.notifications) continue;
         fired.push(r.id);
-        if (s.settings.notifications) msgs.push([r.title, GAMES[r.gameId]?.name || "Rappel"]);
+        msgs.push([r.title, GAMES[r.gameId]?.name || "Rappel"]);
       }
+      setNow(Date.now());
       if (!Object.keys(cycles).length && !notified.length && !fired.length) return;
       update((d) => {
         for (const [id, key] of Object.entries(cycles)) d.games[id].dailies = { cycle: key, done: {} };

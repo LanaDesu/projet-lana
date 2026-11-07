@@ -20,6 +20,7 @@ export default function GamePage() {
   const { gameId } = useParams();
   const { state } = useStore();
   const [tab, setTab] = useState("resources");
+  // tab kept across games; subtree remounts per game via key
   const game = GAMES[gameId];
   if (!game) return <Navigate to="/" />;
   const gs = state.games[gameId];
@@ -43,7 +44,7 @@ export default function GamePage() {
             <button key={t.id} className={`tab ${tab === t.id ? "tab-active" : ""}`} onClick={() => setTab(t.id)} data-testid={`tab-${t.id}`}>{t.label}</button>
           ))}
         </nav>
-        <div className="mt-6 rise" key={tab}><T gameId={gameId} game={game} gs={gs} /></div>
+        <div className="mt-6 rise" key={`${gameId}-${tab}`}><T gameId={gameId} game={game} gs={gs} /></div>
       </div>
     </div>
   );

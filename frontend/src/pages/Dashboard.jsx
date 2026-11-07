@@ -1,8 +1,8 @@
 import { Link } from "react-router-dom";
 import { CalendarClock, CheckCircle2, Circle, Target, TrendingUp } from "lucide-react";
 import { GAMES } from "@/lib/games";
-import { useStore } from "@/lib/store";
-import { currentPool, pullsFrom, project, daysUntil } from "@/lib/forecast";
+import { useStore, toggleDaily } from "@/lib/store";
+import { currentPool, pullsFrom, project, daysUntil, fmtDate } from "@/lib/forecast";
 import { nextReset, fmtCountdown } from "@/lib/reset";
 import { goalCalc } from "@/lib/goals";
 import { Panel, Section, Bar, Gauge, fmt, pct, Empty } from "@/components/kit";
@@ -54,7 +54,7 @@ function GameCard({ id }) {
               const done = !!gs.dailies.done[t.id];
               return (
                 <button key={t.id} className="flex items-center gap-2 text-sm w-full text-left hover:opacity-80" data-testid={`dash-daily-${id}-${t.id}`}
-                  onClick={() => update((s) => { s.games[id].dailies.done[t.id] = !done; })}>
+                  onClick={() => update((s) => toggleDaily(s, id, t.id, !done))}>
                   {done ? <CheckCircle2 size={15} className="accent" /> : <Circle size={15} className="muted" />}
                   <span className={done ? "line-through muted" : ""}>{t.label}</span>
                 </button>
@@ -73,7 +73,7 @@ export default function Dashboard() {
   const ids = state.settings.enabledGames;
   const goals = ids.flatMap((id) => state.games[id].goals.map((g) => ({ id, g, c: goalCalc(id, state.games[id], g) })));
   const banners = ids.flatMap((id) => state.games[id].banners.map((b) => ({ id, b, d: daysUntil(b.start), e: daysUntil(b.end) })))
-    .filter((x) => (x.e ?? x.d ?? 0) >= 0).sort((a, b) => (a.d ?? 999) - (b.d ?? 999));
+    .filter((x) => x.e == null || x.e >= 0).sort((a, b) => (a.d ?? 999) - (b.d ?? 999));
   const plans = ids.flatMap((id) => state.games[id].plans.length);
   return (
     <div className="p-8 max-w-[1500px] mx-auto space-y-6" data-testid="dashboard-page">
@@ -93,7 +93,7 @@ export default function Dashboard() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2"><span className="chip chip-accent">{GAMES[id].short}</span><span className="font-semibold truncate">{g.name}</span></div>
                     <div className="text-xs muted mt-1">{c.available} / ~{c.stats.expected} inv. (moyenne) · pire cas {c.stats.worst} · {c.remaining > 0 ? `${c.remaining} restantes` : "objectif atteignable"}</div>
-                    {c.atDate && <div className="text-xs mt-1"><TrendingUp size={12} className="inline accent" /> Au {new Date(c.date).toLocaleDateString("fr-FR")} : {c.atDate.normal.pulls} inv. · {pct(c.atDate.normal.prob)} de chances</div>}
+                    {c.atDate && <div className="text-xs mt-1"><TrendingUp size={12} className="inline accent" /> Au {fmtDate(c.date)} : {c.atDate.normal.pulls} inv. · {pct(c.atDate.normal.prob)} de chances</div>}
                   </div>
                 </div>
               ))}
@@ -108,7 +108,7 @@ export default function Dashboard() {
                   <span className="w-1.5 h-8 rounded-full" style={{ background: GAMES[id].accent }} />
                   <div className="flex-1 min-w-0">
                     <div className="font-semibold truncate">{b.featured || b.name}</div>
-                    <div className="text-xs muted">{GAMES[id].short} · {b.start ? new Date(b.start).toLocaleDateString("fr-FR") : "date inconnue"}</div>
+                    <div className="text-xs muted">{GAMES[id].short} · {fmtDate(b.start)}</div>
                   </div>
                   <span className="font-display font-semibold" style={{ color: GAMES[id].accent }}>{d == null ? "?" : d <= 0 ? "En cours" : `J-${d}`}</span>
                 </div>

@@ -16,8 +16,8 @@ export const CHARACTERS = [
 
 export const TEMPLATE = [
   { name: "Matériau d'ascension (boss Stagnant Shadow)", category: "Ascension", source: "Ombre stagnante — 30 énergie" , energyPerRun: 30 },
-  { name: "Matériau de Traces (Calice d'or)", category: "Traces", source: "Calice d'or — 10 énergie/vague", energyPerRun: 10 },
-  { name: "Matériau commun (Calice cramoisi)", category: "Traces", source: "Calice cramoisi — 10 énergie/vague", energyPerRun: 10 },
+  { name: "Matériau de Traces (de Voie)", category: "Traces", source: "Calice cramoisi — 10 énergie/vague", energyPerRun: 10 },
+  { name: "Matériau commun (ennemis)", category: "Traces", source: "Calice d'or régional / ennemis", energyPerRun: 10 },
   { name: "Matériau d'Écho de guerre", category: "Traces", source: "Écho de guerre — 30 énergie (3/sem.)", energyPerRun: 30 },
   { name: "Livres d'EXP (Guide du voyageur)", category: "Niveau", source: "Calice d'or (EXP)", energyPerRun: 10 },
   { name: "Crédits", category: "Niveau", source: "Calice d'or (Crédits)", energyPerRun: 10 },

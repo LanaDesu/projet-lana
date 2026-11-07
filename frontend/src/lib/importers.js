@@ -21,13 +21,13 @@ export function parseWishHistory(json, gameId) {
   if (!types) throw new Error("Import non supporté pour ce jeu");
   const list = extractList(json, gameId);
   if (!list.length) throw new Error("Aucun historique trouvé dans le fichier");
-  const result = { total: list.length, banners: {} };
+  const result = { total: list.length, banners: {}, fiveStars: [] };
   for (const [key, codes] of Object.entries(types)) {
     const items = list.filter((x) => codes.includes(String(x.gacha_type))).sort(byId);
     let count = 0, last5 = null;
     for (const it of items) {
       count++;
-      if (String(it.rank_type) === "5") { last5 = it; count = 0; }
+      if (String(it.rank_type) === "5") { result.fiveStars.push({ name: it.name, pity: count, time: it.time, banner: key }); last5 = it; count = 0; }
     }
     const guaranteed = key === "char" && last5 ? STANDARD_5[gameId].includes(last5.name) : false;
     result.banners[key] = { pity: count, guaranteed, last5: last5?.name || null, pulls: items.length };

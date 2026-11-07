@@ -6,6 +6,14 @@ import { daysUntil } from "@/lib/forecast";
 import { goalCalc } from "@/lib/goals";
 import { Section, Field, NumInput, Gauge, Bar, Empty, pct, fmt } from "@/components/kit";
 
+function bannerError(b) {
+  if (!b.name && !b.featured) return "Nom ou vedette requis";
+  if (!b.start) return "Date de début requise";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(b.start) || (b.end && !/^\d{4}-\d{2}-\d{2}$/.test(b.end))) return "Format de date invalide (AAAA-MM-JJ)";
+  if (b.end && b.end < b.start) return "La date de fin doit être postérieure au début";
+  return null;
+}
+
 function BannerForm({ gs, onAdd }) {
   const [f, setF] = useState({ name: "", featured: "", type: gs.bannerRules[0].key, start: "", end: "" });
   return (
@@ -15,7 +23,7 @@ function BannerForm({ gs, onAdd }) {
       <Field label="Type"><select className="inp" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} data-testid="banner-type-select">{gs.bannerRules.map((b) => <option key={b.key} value={b.key}>{b.label}</option>)}</select></Field>
       <Field label="Début"><input type="date" className="inp" value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} data-testid="banner-start-input" /></Field>
       <Field label="Fin"><input type="date" className="inp" value={f.end} onChange={(e) => setF({ ...f, end: e.target.value })} data-testid="banner-end-input" /></Field>
-      <button className="btn btn-primary" data-testid="add-banner-btn" onClick={() => { if (!f.name && !f.featured) return toast.error("Nom ou vedette requis"); onAdd({ ...f, id: uid() }); setF({ ...f, name: "", featured: "" }); }}><CalendarPlus size={15} /> Ajouter</button>
+      <button className="btn btn-primary" data-testid="add-banner-btn" onClick={() => { const err = bannerError(f); if (err) return toast.error(err); onAdd({ ...f, id: uid() }); setF({ ...f, name: "", featured: "" }); }}><CalendarPlus size={15} /> Ajouter</button>
     </div>
   );
 }
@@ -28,6 +36,8 @@ function Banners({ gameId, gs }) {
     try {
       const list = await readJSONFile(file);
       if (!Array.isArray(list)) throw new Error("Format attendu : liste de bannières");
+      const bad = list.findIndex((b) => bannerError(b || {}));
+      if (bad >= 0) throw new Error(`Bannière n°${bad + 1} : ${bannerError(list[bad] || {})}`);
       update((s) => { s.games[gameId].banners.push(...list.map((b) => ({ id: uid(), name: b.name || "", featured: b.featured || "", type: b.type || "char", start: b.start || "", end: b.end || "" }))); });
       toast.success(`${list.length} bannières importées`);
     } catch (err) { toast.error(err.message); }
@@ -53,7 +63,7 @@ function Banners({ gameId, gs }) {
                 <div className="text-xs muted">{b.name} · {gs.bannerRules.find((r) => r.key === b.type)?.label} · {b.start || "?"} → {b.end || "?"}</div>
               </div>
               <span className={`chip ${status[1]}`}>{status[0]}</span>
-              <button className="btn btn-ghost btn-sm btn-danger" onClick={() => update((s) => { s.games[gameId].banners = s.games[gameId].banners.filter((x) => x.id !== b.id); })} data-testid={`delete-banner-${b.id}`}><Trash2 size={14} /></button>
+              <button className="btn btn-ghost btn-sm btn-danger" onClick={() => update((s) => { const g = s.games[gameId]; g.goals.forEach((x) => { if (x.bannerId === b.id) { x.bannerId = ""; if (!x.targetDate) x.targetDate = b.start; } }); g.banners = g.banners.filter((x) => x.id !== b.id); })} data-testid={`delete-banner-${b.id}`}><Trash2 size={14} /></button>
             </div>
           );
         })}
@@ -65,6 +75,7 @@ function Banners({ gameId, gs }) {
 function GoalCard({ gameId, gs, goal }) {
   const { update } = useStore();
   const c = goalCalc(gameId, gs, goal);
+  const setG = (fn) => update((s) => { fn(s.games[gameId].goals.find((x) => x.id === goal.id)); });
   return (
     <div className="rounded-xl border p-4" style={{ borderColor: "var(--line)" }} data-testid={`goal-card-${goal.id}`}>
       <div className="flex gap-4 items-start">
@@ -73,6 +84,12 @@ function GoalCard({ gameId, gs, goal }) {
           <div className="flex items-center justify-between gap-2">
             <div className="font-display text-lg font-semibold truncate">{goal.name}</div>
             <button className="btn btn-ghost btn-sm btn-danger" onClick={() => update((s) => { s.games[gameId].goals = s.games[gameId].goals.filter((x) => x.id !== goal.id); })} data-testid={`delete-goal-${goal.id}`}><Trash2 size={14} /></button>
+          </div>
+          <div className="flex gap-2 items-center mt-1 mb-1 flex-wrap">
+            <span className="text-[11px] muted">Exemplaires</span>
+            <div className="w-20"><NumInput min={1} max={7} value={goal.copies} onChange={(v) => setG((g) => { g.copies = v; })} testid={`goal-edit-copies-${goal.id}`} /></div>
+            <span className="text-[11px] muted">Date cible</span>
+            <input type="date" className="inp !w-40" value={goal.targetDate || ""} onChange={(e) => setG((g) => { g.targetDate = e.target.value; })} data-testid={`goal-edit-date-${goal.id}`} />
           </div>
           <div className="text-xs muted">{c.rules.label} · {goal.copies} exemplaire(s) · pity {gs.pity[c.rules.key]?.count || 0}{gs.pity[c.rules.key]?.guaranteed ? " · garanti" : ""}</div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mt-3 text-sm">
@@ -110,6 +127,7 @@ function Goals({ gameId, gs }) {
     const b = gs.banners.find((x) => x.id === f.bannerId);
     const name = f.name || b?.featured || b?.name;
     if (!name) return toast.error("Indiquez un nom ou une bannière");
+    if (gs.goals.some((g) => g.name === name && g.bannerKey === (b?.type || f.bannerKey))) return toast.error("Cet objectif existe déjà");
     update((s) => { s.games[gameId].goals.push({ ...f, name, bannerKey: b?.type || f.bannerKey, id: uid() }); });
     setF({ ...f, name: "" });
     toast.success("Objectif enregistré");

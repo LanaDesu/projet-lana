@@ -21,15 +21,17 @@ function AddPlan({ gameId, gs, onAdded }) {
   const db = DATA[gameId];
   const [charId, setCharId] = useState(db.CHARACTERS[0]?.id || "");
   const [custom, setCustom] = useState({ name: "", element: "", role: "" });
-  const add = (plan) => { update((s) => { s.games[gameId].plans.push(plan); }); onAdded(plan.id); toast.success("Personnage ajouté au planificateur"); };
+  const free = db.CHARACTERS.filter((c) => !gs.plans.some((p) => p.charId === c.id));
+  const valid = free.some((c) => c.id === charId) ? charId : free[0]?.id || "";
+  const add = (plan) => { update((s) => { s.games[gameId].plans.push(plan); }); onAdded(plan.id); setCharId(free.find((c) => c.id !== plan.charId)?.id || ""); toast.success("Personnage ajouté au planificateur"); };
   return (
     <div className="space-y-3">
       <Field label="Depuis la base de données">
         <div className="flex gap-2">
-          <select className="inp" value={charId} onChange={(e) => setCharId(e.target.value)} data-testid="planner-char-select">
+          <select className="inp" value={valid} onChange={(e) => setCharId(e.target.value)} data-testid="planner-char-select">
             {db.CHARACTERS.map((c) => <option key={c.id} value={c.id} disabled={gs.plans.some((p) => p.charId === c.id)}>{c.name}{c.rarity ? ` (${c.rarity}★)` : ""}</option>)}
           </select>
-          <button className="btn btn-primary" onClick={() => charId && add(defaultPlan(gameId, charId))} data-testid="planner-add-btn"><Plus size={15} /></button>
+          <button className="btn btn-primary" disabled={!valid} style={{ opacity: valid ? 1 : 0.4 }} onClick={() => valid && add(defaultPlan(gameId, valid))} data-testid="planner-add-btn"><Plus size={15} /></button>
         </div>
       </Field>
       <details className="text-sm">

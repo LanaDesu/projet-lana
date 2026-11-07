@@ -62,15 +62,16 @@ function Income({ gameId, game, gs }) {
   return (
     <Section title="Sources de revenus" testid="income-section"
       right={<button className="btn btn-sm" data-testid="add-income-btn" onClick={() => update((s) => { s.games[gameId].income.push({ id: uid(), label: "Nouvelle source", amount: 0, unit: "currency", period: "day", tier: "normal", enabled: true }); })}><Plus size={13} /> Source</button>}>
-      <p className="text-xs muted mb-3">Valeurs indicatives et modifiables. « Prudent » = sources prudentes ; « Normal » ajoute les sources normales ; « Optimiste » ajoute tout.</p>
+      <p className="text-xs muted mb-3">Valeurs indicatives et modifiables. « Ponctuel » ajoute le montant une seule fois à la date indiquée. « Prudent » = sources prudentes ; « Normal » ajoute les sources normales ; « Optimiste » ajoute tout.</p>
       <div className="space-y-2">
         {gs.income.map((s, i) => (
-          <div key={s.id} className="grid grid-cols-[auto_1fr_90px_100px_100px_110px_auto] gap-2 items-center" data-testid={`income-row-${s.id}`}>
+          <div key={s.id} className="grid grid-cols-[auto_minmax(140px,1fr)_90px_100px_150px_110px_auto] gap-2 items-center" data-testid={`income-row-${s.id}`}>
             <input type="checkbox" checked={s.enabled} onChange={(e) => set(i, { enabled: e.target.checked })} data-testid={`income-toggle-${s.id}`} />
             <input className="inp" value={s.label} onChange={(e) => set(i, { label: e.target.value })} />
             <NumInput value={s.amount} onChange={(v) => set(i, { amount: v })} testid={`income-amount-${s.id}`} />
             <select className="inp" value={s.unit} onChange={(e) => set(i, { unit: e.target.value })}><option value="currency">Monnaie</option><option value="ticket">Tickets</option></select>
-            <select className="inp" value={s.period} onChange={(e) => set(i, { period: e.target.value })}><option value="day">/ jour</option><option value="week">/ semaine</option><option value="month">/ mois</option><option value="patch">/ version ({game.patchDays} j)</option></select>
+            <div className="flex gap-1"><select className="inp" value={s.period} onChange={(e) => set(i, { period: e.target.value })} data-testid={`income-period-${s.id}`}><option value="day">/ jour</option><option value="week">/ semaine</option><option value="month">/ mois</option><option value="patch">/ version ({game.patchDays} j)</option><option value="once">Ponctuel (date)</option></select>
+              {s.period === "once" && <input type="date" className="inp" value={s.date || ""} onChange={(e) => set(i, { date: e.target.value })} data-testid={`income-date-${s.id}`} />}</div>
             <select className="inp" value={s.tier} onChange={(e) => set(i, { tier: e.target.value })}>{TIERS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select>
             <button className="btn btn-ghost btn-sm btn-danger" onClick={() => update((st) => { st.games[gameId].income.splice(i, 1); })}><Trash2 size={13} /></button>
           </div>
@@ -85,7 +86,7 @@ export default function ForecastTab(props) {
   return (
     <div className="space-y-5">
       <Horizons {...props} />
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5"><Chart {...props} /><Income {...props} /></div>
+      <div className="grid grid-cols-1 2xl:grid-cols-2 gap-5"><Chart {...props} /><Income {...props} /></div>
     </div>
   );
 }

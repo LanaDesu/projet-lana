@@ -14,7 +14,7 @@ const Item = ({ to, children, testid, color }) => (
 export default function Layout({ children }) {
   const { state } = useStore();
   return (
-    <div className={`grain flex h-full ${state.settings.theme === "light" ? "light" : ""}`} style={{ background: "var(--bg)" }}>
+    <div className={`grain flex h-full ${state.settings.theme === "light" ? "light" : ""}`} style={{ background: "var(--bg)", color: "var(--text)" }}>
       <aside className="w-[232px] shrink-0 border-r flex flex-col p-4 gap-1" style={{ borderColor: "var(--line)", background: "var(--bg2)" }} data-testid="sidebar">
         <div className="flex items-center gap-2.5 px-2 pb-6 pt-2">
           <div className="w-9 h-9 rounded-lg flex items-center justify-center" style={{ background: "linear-gradient(135deg,#E8C07D,#8FD3FF 55%,#FF2D3D)" }}>

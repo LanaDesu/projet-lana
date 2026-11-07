@@ -6,7 +6,9 @@ export function rateAt(r, k) {
 
 // cumulative probability out[n] of having obtained `copies` featured 5★ within n pulls
 export function featuredCdf(r, pity = 0, guaranteed = false, copies = 1, maxN) {
-  const H = r.hard;
+  const H = Math.max(1, Math.round(r.hard));
+  copies = Math.max(1, Math.round(copies));
+  pity = Math.max(0, Math.min(H - 1, Math.round(pity)));
   const N = maxN ?? copies * H * 2;
   const mk = () => Array.from({ length: copies }, () => [new Float64Array(H), new Float64Array(H)]);
   let cur = mk();
@@ -38,7 +40,7 @@ export function pullStats(r, pity, guaranteed, copies = 1) {
   const cdf = featuredCdf(r, pity, guaranteed, copies);
   const expected = cdf.reduce((s, v) => s + (1 - v), 0);
   const at = (x) => cdf.findIndex((v) => v >= x);
-  const worst = r.hard - pity + (guaranteed ? 0 : r.hard) + (copies - 1) * 2 * r.hard;
+  const worst = Math.max(1, Math.round(r.hard)) - Math.min(pity, r.hard - 1) + (guaranteed ? 0 : r.hard) + (copies - 1) * 2 * r.hard;
   return { cdf, expected: Math.round(expected), p50: at(0.5), p90: at(0.9), worst };
 }
 

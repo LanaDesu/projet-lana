@@ -41,7 +41,8 @@ export function genshinRequirements(char, cur, tgt) {
     add(m, "mora", { name: "Mora", qty: exp / 5, category: "Mora", family: "mora", src: { type: "mora" } });
   }
   for (let t = 0; t < 3; t++) {
-    for (let l = (cur.talents[t] || 1) + 1; l <= (tgt.talents[t] || 1); l++) {
+    const lo = Math.max(1, Math.min(10, Math.round(cur.talents[t] || 1))), hi = Math.max(1, Math.min(10, Math.round(tgt.talents[t] || 1)));
+    for (let l = lo + 1; l <= hi; l++) {
       const c = G.TALENT[l - 2];
       add(m, `book${c.book[0]}`, { name: `${G.BOOK_TIERS[c.book[0]]} de la ${char.book}`.replace("de la Or", "de l'Or").replace("de la Ingéniosité", "de l'Ingéniosité").replace("de la Diligence", "de la Diligence"), qty: c.book[1], category: "Aptitudes", tier: c.book[0], family: "book", src: { type: "domain", where: `${book.domain} (${book.region})`, days: [...book.days, 0] } });
       add(m, `common${c.common[0]}`, { name: commons[c.common[0]], qty: c.common[1], category: "Aptitudes", tier: c.common[0], family: "common", src: { type: "enemy", where: "Ennemis du monde" } });
@@ -65,9 +66,15 @@ export function findChar(gameId, charId, plan) {
   return DATA[gameId].CHARACTERS.find((c) => c.id === charId) || plan?.customChar || null;
 }
 
+// checked stores the quantity marked as obtained (true = legacy full)
+export function rawOwned(item, inv, plan) {
+  const c = plan?.checked?.[item.id];
+  const marked = c === true ? item.qty : Number(c) || 0;
+  return Math.max(marked, Number(inv[item.invKey]) || 0);
+}
+
 export function ownedOf(item, inv, plan) {
-  if (plan?.checked?.[item.id]) return item.qty;
-  return Math.min(item.qty, Number(inv[item.invKey]) || 0);
+  return Math.min(item.qty, rawOwned(item, inv, plan));
 }
 
 export function planProgress(items, inv, plan) {
@@ -77,25 +84,37 @@ export function planProgress(items, inv, plan) {
 }
 
 // returns farming tasks, sorted by priority, plus total energy & days
-export function farmingPlan(gameId, items, inv, plan, energyPerDay, today = new Date().getDay()) {
+// first calendar day offset by which `runs` domain runs are done, only on allowed weekdays
+function rotationDays(runs, days, runsPerDay, today) {
+  if (runsPerDay <= 0) return null;
+  let left = runs;
+  for (let k = 0; k < 400; k++) {
+    if (days.includes((today + k) % 7)) left -= runsPerDay;
+    if (left <= 0) return k + 1;
+  }
+  return null;
+}
+
+export function farmingPlan(gameId, items, inv, plan, energyPerDay, today = new Date().getDay(), currentEnergy = 0) {
   const missing = (i) => Math.max(0, i.qty - ownedOf(i, inv, plan));
   const tasks = [];
   const books = items.filter((i) => i.family === "book");
   if (books.length) {
     const req = books.reduce((s, i) => s + i.qty * 3 ** i.tier, 0);
-    const own = books.reduce((s, i) => s + ownedOf(i, inv, plan) * 3 ** i.tier, 0);
+    const own = books.reduce((s, i) => s + rawOwned(i, inv, plan) * 3 ** i.tier, 0);
     const miss = Math.max(0, req - own);
     if (miss) {
       const runs = Math.ceil(miss / EST.talentRun.equiv);
       const days = books[0].src.days;
-      tasks.push({ prio: 2, label: `Livres d'aptitude (${books[0].name.split(" ").slice(2).join(" ")})`, where: books[0].src.where, days, availableToday: days.includes(today), runs, energy: runs * EST.talentRun.resin, est: true });
+      const rd = rotationDays(runs, days, Math.floor(energyPerDay / EST.talentRun.resin), today);
+      tasks.push({ prio: 2, label: `Livres d'aptitude (${books[0].name.split(" ").slice(2).join(" ")})`, where: books[0].src.where, days, availableToday: days.includes(today), runs, energy: runs * EST.talentRun.resin, est: true, minDays: rd });
     }
   }
   for (const i of items) {
     const miss = missing(i);
     if (!miss || i.family === "book") continue;
     const t = i.src.type;
-    if (t === "weekly") { const runs = Math.ceil(miss / EST.weeklyRun.qty); tasks.push({ prio: 1, label: i.name, where: i.src.where, runs, energy: runs * EST.weeklyRun.resin, weeks: Math.ceil(runs / 3), availableToday: true, est: true, miss }); }
+    if (t === "weekly") { const runs = Math.ceil(miss / EST.weeklyRun.qty); tasks.push({ prio: 1, label: i.name, where: i.src.where, runs, energy: runs * EST.weeklyRun.resin, weeks: runs, availableToday: true, est: true, miss }); }
     else if (t === "boss" && i.family === "boss") { const runs = Math.ceil(miss / EST.bossRun.qty); tasks.push({ prio: 3, label: i.name, where: i.src.where, runs, energy: runs * EST.bossRun.resin, availableToday: true, est: true, miss }); }
     else if (t === "boss") tasks.push({ prio: 3, label: i.name, where: `${i.src.where} (butin secondaire)`, availableToday: true, miss });
     else if (t === "world") tasks.push({ prio: 4, label: i.name, where: i.src.where, availableToday: true, miss });
@@ -106,12 +125,15 @@ export function farmingPlan(gameId, items, inv, plan, energyPerDay, today = new 
     else if (t === "custom") {
       const y = Number(i.src.yieldPerRun), e = Number(i.src.energyPerRun);
       const runs = y > 0 ? Math.ceil(miss / y) : null;
-      tasks.push({ prio: 3, label: i.name, where: i.src.where || "Source à compléter", runs, energy: runs && e ? runs * e : 0, availableToday: true, miss, est: !!runs });
+      tasks.push({ prio: 3, label: i.name, where: i.src.where || "Source à compléter", runs, energy: runs && e ? runs * e : 0, availableToday: true, miss, est: !!runs, unknown: !runs || !e });
     }
   }
   tasks.sort((a, b) => a.prio - b.prio || (b.availableToday - a.availableToday));
   const energy = tasks.reduce((s, t) => s + (t.energy || 0), 0);
   const maxWeeks = Math.max(0, ...tasks.map((t) => t.weeks || 0));
-  const days = energyPerDay > 0 ? Math.max(Math.ceil(energy / energyPerDay), maxWeeks ? (maxWeeks - 1) * 7 + 1 : 0) : null;
-  return { tasks, energy, days };
+  const minDays = Math.max(0, ...tasks.map((t) => t.minDays || 0));
+  const unknown = tasks.some((t) => t.unknown || (t.minDays === null));
+  const needed = Math.max(0, energy - (Number(currentEnergy) || 0));
+  const days = energyPerDay > 0 && !unknown ? Math.max(Math.ceil(needed / energyPerDay), maxWeeks ? (maxWeeks - 1) * 7 + 1 : 0, minDays) : null;
+  return { tasks, energy, days, unknown };
 }

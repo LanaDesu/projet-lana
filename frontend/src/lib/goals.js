@@ -6,7 +6,8 @@ export function goalCalc(gameId, gs, goal) {
   const game = GAMES[gameId];
   const rules = gs.bannerRules.find((b) => b.key === goal.bannerKey) || gs.bannerRules[0];
   const pity = gs.pity[rules.key] || { count: 0, guaranteed: false };
-  const stats = pullStats(rules, pity.count, pity.guaranteed, Math.max(1, goal.copies || 1));
+  const count = Math.max(0, Math.min(rules.hard - 1, Math.round(pity.count || 0)));
+  const stats = pullStats(rules, count, pity.guaranteed, Math.max(1, Math.min(7, Math.round(goal.copies || 1))));
   const available = pullsFrom(currentPool(gs, rules.key), gs.pullCost);
   const banner = gs.banners.find((b) => b.id === goal.bannerId);
   const date = goal.targetDate || banner?.start || null;

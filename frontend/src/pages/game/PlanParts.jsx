@@ -3,13 +3,13 @@ import { CalendarCheck, CheckCircle2, Clock, Gem, Hammer, Plus, Swords, Trash2, 
 import { useStore, uid } from "@/lib/store";
 import { DATA, DAY_NAMES, farmingPlan, ownedOf } from "@/lib/planner";
 import { goalCalc } from "@/lib/goals";
-import { pullStats } from "@/lib/gachaMath";
+import { pullStats, probWithin } from "@/lib/gachaMath";
 import { daysUntil, project } from "@/lib/forecast";
 import { Section, NumInput, Empty, fmt, pct, Tip } from "@/components/kit";
 
 export function Checklist({ gameId, gs, plan, items, set }) {
   const { update } = useStore();
-  const [f, setF] = useState({ name: "", qty: 0, category: "Autre", source: "", energyPerRun: 0, yieldPerRun: 0 });
+  const [f, setF] = useState({ name: "", qty: 0, category: "Arme", source: "", energyPerRun: 0, yieldPerRun: 0 });
   const tpl = DATA[gameId].TEMPLATE;
   const cats = [...new Set(items.map((i) => i.category))];
   const addCustom = (it) => set((p) => { p.custom.push({ id: uid(), ...it }); });
@@ -25,10 +25,9 @@ export function Checklist({ gameId, gs, plan, items, set }) {
             {items.filter((i) => i.category === cat).map((i) => {
               const owned = ownedOf(i, gs.inventory, plan);
               const missing = Math.max(0, i.qty - owned);
-              const chk = !!plan.checked[i.id];
               return (
                 <div key={i.id} className="grid grid-cols-[auto_1fr_100px_110px_90px_auto] gap-3 items-center py-1.5 px-2 rounded-lg hover:bg-white/5" data-testid={`mat-row-${i.id}`}>
-                  <input type="checkbox" checked={chk || (i.qty > 0 && missing === 0)} onChange={(e) => set((p) => { p.checked[i.id] = e.target.checked; })} data-testid={`mat-check-${i.id}`} />
+                  <input type="checkbox" checked={i.qty > 0 && missing === 0} onChange={(e) => set((p) => { if (e.target.checked) p.checked[i.id] = i.qty; else delete p.checked[i.id]; })} data-testid={`mat-check-${i.id}`} />
                   <div className="min-w-0">
                     <div className={`text-sm font-medium truncate ${missing === 0 && i.qty > 0 ? "line-through muted" : ""}`}>{i.display || i.name}</div>
                     <div className="text-[11px] muted truncate">{i.src?.where || "—"} {!i.verified && <span className="chip chip-warn ml-1 !py-0">saisie manuelle</span>}</div>
@@ -52,7 +51,7 @@ export function Checklist({ gameId, gs, plan, items, set }) {
           <NumInput value={f.qty} onChange={(v) => setF({ ...f, qty: v })} placeholder="Qté" testid="custom-mat-qty" />
           <input className="inp" placeholder="Catégorie" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} />
           <input className="inp" placeholder="Source / lieu" value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })} />
-          <div className="flex gap-1"><NumInput value={f.energyPerRun} onChange={(v) => setF({ ...f, energyPerRun: v })} title="Énergie par run" /><NumInput value={f.yieldPerRun} onChange={(v) => setF({ ...f, yieldPerRun: v })} title="Butin moyen par run" /></div>
+          <div className="flex gap-1"><NumInput value={f.energyPerRun} onChange={(v) => setF({ ...f, energyPerRun: v })} title="Énergie par run" /><NumInput int={false} value={f.yieldPerRun} onChange={(v) => setF({ ...f, yieldPerRun: v })} title="Butin moyen par run" /></div>
           <button className="btn btn-primary" data-testid="custom-mat-add" onClick={() => { if (!f.name) return; addCustom(f); setF({ ...f, name: "", qty: 0 }); }}><Plus size={14} /> Ajouter</button>
         </div>
         <div className="text-[11px] muted mt-1">Les deux derniers champs (énergie / butin moyen par run) permettent d'estimer le temps de farming.</div>
@@ -63,13 +62,12 @@ export function Checklist({ gameId, gs, plan, items, set }) {
 
 export function Farming({ gameId, game, gs, plan, items }) {
   const today = new Date().getDay();
-  const fp = farmingPlan(gameId, items, gs.inventory, plan, gs.energy.perDay, today);
-  const netDays = gs.energy.perDay > 0 ? Math.max(0, Math.ceil((fp.energy - (gs.energy.current || 0)) / gs.energy.perDay)) : null;
+  const fp = farmingPlan(gameId, items, gs.inventory, plan, gs.energy.perDay, today, gs.energy.current);
   const week = Array.from({ length: 7 }, (_, k) => (today + k) % 7);
   return (
     <Section title="Guide de farming" testid="plan-farming"
-      right={<span className="chip chip-accent" data-testid="farming-days">{fp.tasks.length === 0 ? "Rien à farmer" : netDays == null ? "Délai inconnu" : `~${Math.max(netDays, fp.days || 0)} jour(s)`}</span>}>
-      {fp.tasks.length === 0 ? <Empty>Tous les matériaux sont réunis.</Empty> : (
+      right={<span className="chip chip-accent" data-testid="farming-days">{items.length === 0 ? "Aucun matériau renseigné" : fp.tasks.length === 0 ? "Rien à farmer" : fp.days == null ? "Délai inconnu" : `~${fp.days} jour(s)`}</span>}>
+      {items.length === 0 ? <Empty>Aucun matériau renseigné pour ce personnage.</Empty> : fp.tasks.length === 0 ? <Empty>Tous les matériaux sont réunis.</Empty> : (
         <>
           <div className="text-sm mb-3">{gs.energy.label} nécessaire : <b className="accent">{fmt(fp.energy)}</b> · disponible {fmt(gs.energy.current)} · +{gs.energy.perDay}/jour <Tip text="Rendements moyens = estimations communautaires (domaine niv. IV, boss niv. du monde 8). Ajustez via des matériaux personnalisés." /></div>
           <div className="space-y-2">
@@ -78,7 +76,7 @@ export function Farming({ gameId, game, gs, plan, items }) {
                 <span className="font-display font-bold accent w-5">{k + 1}</span>
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-semibold">{t.label} {t.miss ? <span className="muted font-normal">· {fmt(t.miss)} manquant(s)</span> : null}</div>
-                  <div className="text-xs muted">{t.where}{t.runs ? ` · ~${t.runs} run(s)${t.energy ? ` · ${fmt(t.energy)} énergie` : ""}` : ""}{t.weeks ? ` · ${t.weeks} semaine(s) (3 réductions/sem.)` : ""}</div>
+                  <div className="text-xs muted">{t.where}{t.runs ? ` · ~${t.runs} run(s)${t.energy ? ` · ${fmt(t.energy)} énergie` : ""}` : ""}{t.weeks ? ` · ${t.weeks} semaine(s) (1 récompense/boss/sem.)` : ""}{t.minDays ? ` · ≥ ${t.minDays} jour(s) selon la rotation` : ""}{t.unknown ? " · rendement inconnu" : ""}</div>
                   {t.days && <div className="flex gap-1 mt-1.5">{DAY_NAMES.map((d, i) => <span key={d} className={`chip !py-0 ${t.days.includes(i) ? "chip-accent" : ""}`} style={{ opacity: t.days.includes(i) ? 1 : 0.35 }}>{d}</span>)}</div>}
                 </div>
                 {t.warn ? <span className="chip chip-warn">Quantité limitée</span> : t.availableToday ? <span className="chip chip-ok">Aujourd'hui</span> : <span className="chip chip-warn" data-testid={`farm-unavailable-${k}`}>Pas aujourd'hui</span>}
@@ -147,12 +145,15 @@ export function ForecastLink({ gameId, game, gs, plan, items, set }) {
   const c = goal ? goalCalc(gameId, gs, goal) : null;
   const date = plan.targetDate || c?.date;
   const days = daysUntil(date);
-  const fp = farmingPlan(gameId, items, gs.inventory, plan, gs.energy.perDay);
+  const fp = farmingPlan(gameId, items, gs.inventory, plan, gs.energy.perDay, new Date().getDay(), gs.energy.current);
+  const charPulls = c && days != null && days >= 0 ? project(gs, game, days, "normal", c.rules.key).pulls : null;
+  const charProb = charPulls != null ? probWithin(c.stats.cdf, charPulls) : null;
   const farmable = items.filter((i) => i.qty - ownedOf(i, gs.inventory, plan) > 0);
   const wRules = gs.bannerRules[1];
   const wStats = wRules ? pullStats(wRules, gs.pity[wRules.key]?.count || 0, gs.pity[wRules.key]?.guaranteed || false, 1) : null;
-  const pullsAt = days != null && days >= 0 ? project(gs, game, days, "normal", c?.rules.key || "char").pulls : null;
-  const left = c && pullsAt != null ? pullsAt - c.stats.expected : null;
+  const left = c && charPulls != null ? charPulls - (plan.owned ? 0 : c.stats.expected) : null;
+  const weaponItems = items.filter((i) => /arme|cône/i.test(i.category));
+  const weaponMissing = weaponItems.filter((i) => i.qty - ownedOf(i, gs.inventory, plan) > 0).length;
   return (
     <Section title="Connexion aux prévisions" testid="plan-forecast-link">
       <div className="grid grid-cols-2 gap-2 mb-4">
@@ -163,18 +164,21 @@ export function ForecastLink({ gameId, game, gs, plan, items, set }) {
         <input type="date" className="inp" value={plan.targetDate} onChange={(e) => set((p) => { p.targetDate = e.target.value; })} data-testid="plan-target-date" />
       </div>
       <div className="space-y-3">
-        <Check ok={plan.owned ? true : c && c.atDate ? c.atDate.normal.prob >= 0.5 : null} testid="link-pulls">
-          <b>Invocations</b> — {plan.owned ? "personnage déjà possédé." : !c ? "liez un objectif pour évaluer vos chances." : c.atDate ? `${c.atDate.normal.pulls} inv. prévues à J-${c.days} (normal) · ${pct(c.atDate.normal.prob)} de chances · moyenne ${c.stats.expected}.` : `${c.available} inv. disponibles · moyenne ${c.stats.expected}.`}
+        <Check ok={plan.owned ? true : charProb != null ? charProb >= 0.5 : null} testid="link-pulls">
+          <b>Invocations</b> — {plan.owned ? "personnage déjà possédé." : !c ? "liez un objectif pour évaluer vos chances." : charProb != null ? `${charPulls} inv. prévues à J-${days} (normal) · ${pct(charProb)} de chances · moyenne ${c.stats.expected}.` : `${c.available} inv. disponibles · moyenne ${c.stats.expected} · ajoutez une date.`}
         </Check>
         <Check ok={days == null || fp.days == null ? null : fp.days <= days} testid="link-time">
-          <b>Temps de préparation</b> — {fp.tasks.length === 0 ? "tout est réuni." : fp.days == null ? "estimation impossible (énergie non configurée)." : `~${fp.days} jour(s) de farming${days != null ? ` pour ${days} jour(s) disponibles` : " (ajoutez une date)"}.`}
+          <b>Temps de préparation</b> — {items.length === 0 ? "aucun matériau renseigné." : fp.tasks.length === 0 ? "tout est réuni." : fp.days == null ? "estimation impossible (rendement ou énergie inconnus)." : `~${fp.days} jour(s) de farming${days != null ? ` pour ${days} jour(s) disponibles` : " (ajoutez une date)"}.`}
         </Check>
-        <Check ok={true} testid="link-farmable">
+        <Check ok={items.length ? true : null} testid="link-farmable">
           <b>À farmer dès maintenant</b> — {farmable.length} matériau(x) manquant(s){gameId === "genshin" ? ", tous obtenables avant d'avoir le personnage." : "."}
           {farmable.length > 0 && <div className="text-xs muted mt-1">{farmable.slice(0, 5).map((i) => i.display || i.name).join(" · ")}{farmable.length > 5 ? "…" : ""}</div>}
         </Check>
         <Check ok={left == null || !wStats ? null : left >= wStats.expected} testid="link-weapon">
-          <b>Arme</b> — {left == null || !wStats ? "liez un objectif daté pour savoir s'il reste de quoi viser l'arme." : `il resterait ~${Math.max(0, left)} inv. après le personnage ; l'arme vedette demande ~${wStats.expected} en moyenne (pire cas ${wStats.worst}).`}
+          <b>Invocation de l'arme vedette</b> — {left == null || !wStats ? "liez un objectif daté pour savoir s'il reste de quoi viser l'arme." : `il resterait ~${Math.max(0, left)} inv. après le personnage ; l'arme vedette demande ~${wStats.expected} en moyenne (pire cas ${wStats.worst}).`}
+        </Check>
+        <Check ok={weaponItems.length ? weaponMissing === 0 : null} testid="link-weapon-mats">
+          <b>Matériaux d'arme</b> — {weaponItems.length ? (weaponMissing ? `${weaponMissing} matériau(x) d'arme manquant(s).` : "tous réunis.") : "ajoutez-les dans la checklist (catégorie « Arme »)."}
         </Check>
       </div>
     </Section>

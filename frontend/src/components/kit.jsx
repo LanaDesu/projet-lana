@@ -44,9 +44,16 @@ export const Field = ({ label, children, hint }) => (
   </label>
 );
 
-export const NumInput = ({ value, onChange, testid, min = 0, ...p }) => (
-  <input type="number" min={min} className="inp font-mono" value={value ?? 0} data-testid={testid}
-    onChange={(e) => onChange(e.target.value === "" ? 0 : Number(e.target.value))} {...p} />
+export const NumInput = ({ value, onChange, testid, min = 0, max, int = true, ...p }) => (
+  <input type="number" min={min} max={max} step={int ? 1 : "any"} className="inp font-mono" value={value ?? 0} data-testid={testid}
+    onChange={(e) => {
+      let v = e.target.value === "" ? 0 : Number(e.target.value);
+      if (Number.isNaN(v)) return;
+      if (int) v = Math.round(v);
+      if (min != null) v = Math.max(min, v);
+      if (max != null) v = Math.min(max, v);
+      onChange(v);
+    }} {...p} />
 );
 
 export const Empty = ({ children, testid }) => (

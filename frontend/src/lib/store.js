@@ -1,5 +1,7 @@
 import { createContext, useContext, useEffect, useState, useCallback, createElement } from "react";
 import { GAMES, GAME_IDS } from "@/lib/games";
+import { toast } from "sonner";
+import { cycleKey } from "@/lib/reset";
 import { currentPool, pullsFrom } from "@/lib/forecast";
 
 const KEY = "gachadesk:v1";
@@ -50,6 +52,13 @@ function load() {
   }
 }
 
+export function toggleDaily(s, gameId, taskId, value) {
+  const g = s.games[gameId];
+  const key = cycleKey(g.resetTime);
+  if (g.dailies.cycle !== key) g.dailies = { cycle: key, done: {} };
+  g.dailies.done[taskId] = value;
+}
+
 export function snapshot(gs, game) {
   const pool = currentPool(gs, "char");
   return { at: new Date().toISOString(), currency: pool.currency, pulls: pullsFrom(pool, gs.pullCost), ...gs.resources };
@@ -59,7 +68,15 @@ const Ctx = createContext(null);
 
 export function StoreProvider({ children }) {
   const [state, setState] = useState(load);
-  useEffect(() => { localStorage.setItem(KEY, JSON.stringify(state)); }, [state]);
+  useEffect(() => {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); }
+    catch (e) { toast.error("Échec de la sauvegarde locale", { description: "Stockage plein ou refusé : exportez vos données depuis Paramètres." }); }
+  }, [state]);
+  useEffect(() => {
+    const onStorage = (e) => { if (e.key === KEY && e.newValue) setState(load()); };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
   const update = useCallback((fn) => setState((prev) => { const n = structuredClone(prev); fn(n); return n; }), []);
   const replace = useCallback((s) => setState(s), []);
   return createElement(Ctx.Provider, { value: { state, update, replace } }, children);
@@ -78,6 +95,7 @@ export function exportJSON(obj, filename) {
 
 export function readJSONFile(file) {
   return new Promise((res, rej) => {
+    if (file.size > 20 * 1024 * 1024) return rej(new Error("Fichier trop volumineux (max 20 Mo)"));
     const r = new FileReader();
     r.onload = () => { try { res(JSON.parse(r.result)); } catch (e) { rej(new Error("Fichier JSON invalide")); } };
     r.onerror = rej;
@@ -86,6 +104,13 @@ export function readJSONFile(file) {
 }
 
 export function validateBackup(obj) {
-  if (!obj || obj.version !== 1 || !obj.games) throw new Error("Sauvegarde non reconnue");
+  if (!obj || obj.version !== 1 || typeof obj.games !== "object" || !obj.settings) throw new Error("Sauvegarde non reconnue");
+  for (const id of GAME_IDS) {
+    const g = obj.games[id];
+    if (!g) throw new Error(`Sauvegarde incomplète : jeu « ${id} » manquant`);
+    for (const k of ["resources", "pity", "inventory", "dailies"]) if (!g[k] || typeof g[k] !== "object") throw new Error(`Sauvegarde incomplète (${id}.${k})`);
+    for (const k of ["resourceDefs", "bannerRules", "income", "dailyTasks", "banners", "goals", "plans", "history"]) if (!Array.isArray(g[k])) throw new Error(`Sauvegarde incomplète (${id}.${k})`);
+  }
+  if (!Array.isArray(obj.reminders) || !Array.isArray(obj.settings.enabledGames)) throw new Error("Sauvegarde incomplète (paramètres)");
   return obj;
 }

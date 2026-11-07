@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Bell, CheckCircle2, Circle, Plus, Trash2 } from "lucide-react";
-import { useStore, uid } from "@/lib/store";
+import { useStore, uid, toggleDaily } from "@/lib/store";
 import { nextReset, fmtCountdown } from "@/lib/reset";
 import { requestNotifPermission, notify } from "@/lib/notify";
 import { Section, Field, NumInput, Empty } from "@/components/kit";
@@ -18,7 +18,7 @@ function Tasks({ gameId, gs }) {
           const done = !!gs.dailies.done[t.id];
           return (
             <div key={t.id} className="flex items-center gap-3 p-2.5 rounded-lg hover:bg-white/5">
-              <button onClick={() => update((s) => { s.games[gameId].dailies.done[t.id] = !done; })} className="flex items-center gap-3 flex-1 text-left" data-testid={`daily-toggle-${t.id}`}>
+              <button onClick={() => update((s) => toggleDaily(s, gameId, t.id, !done))} className="flex items-center gap-3 flex-1 text-left" data-testid={`daily-toggle-${t.id}`}>
                 {done ? <CheckCircle2 size={18} className="accent" /> : <Circle size={18} className="muted" />}
                 <span className={done ? "line-through muted" : "font-medium"}>{t.label}</span>
               </button>
@@ -42,7 +42,7 @@ function ResetConfig({ gameId, game, gs }) {
     <Section title="Reset & énergie" testid="reset-section">
       <div className="grid grid-cols-2 gap-3">
         <Field label="Heure du reset (heure locale)" hint={`Prochain reset dans ${fmtCountdown(nextReset(gs.resetTime) - new Date())}`}>
-          <input type="time" className="inp" value={gs.resetTime} onChange={(e) => update((s) => { s.games[gameId].resetTime = e.target.value; })} data-testid="reset-time-input" />
+          <input type="time" className="inp" value={gs.resetTime} onChange={(e) => { if (/^\d{2}:\d{2}$/.test(e.target.value)) update((s) => { s.games[gameId].resetTime = e.target.value; }); }} data-testid="reset-time-input" />
         </Field>
         <Field label="Rappel avant reset (min)" hint="Commun à tous les jeux">
           <NumInput value={state.settings.reminderMinutes} onChange={(v) => update((s) => { s.settings.reminderMinutes = v; })} testid="reminder-minutes-input" />
