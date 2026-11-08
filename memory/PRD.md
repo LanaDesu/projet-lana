@@ -19,7 +19,10 @@ App desktop Windows (React + config Electron dans /app/desktop) pour suivre ress
 
 - 2026-11 : HSR passe sur samsara (benlei/samsara-web, dates officielles jusqu'aux bannières annoncées), P5X via lufel.net (calendrier EN/JP, dates calculées = ESTIMATION, portraits), bannière permanente (standard) pour les 3 jeux, section « Personnages disponibles ou à venir » dans Objectifs, portraits HSR via StarRailRes (noms EN).
 
+- 2026-11-08 : HSR recalé sur la version réelle (4.6 phase 2 en cours, 4.7 à venir) : regroupement par date, bannières « toute la version » (Himeko Nova, Pearl, Aeon Aha) et collab Fate vérifiées sur les annonces officielles (HSR_OFFICIAL dans bannerData.js), puce « Version actuelle », rafraîchissement auto (SCHEMA), objectifs reliés aux nouveaux ids (applyDb). Portefeuille éditable sur le tableau de bord (monnaie principale + tickets) ; cocher une mission ajoute sa récompense (+60 Genshin/HSR, P5X 0 réglable dans Prévisions), décocher la retire. Fonds et icônes officiels intégrés (public/official), favicon + titre par jeu, icône de barre des tâches Electron, icônes d'onglets.
+
 ## Backlog
+- P1 (iteration_5) : objectifs sur la bannière permanente comptent n'importe quel 5 étoiles comme la cible ; validations d'import héritées à revérifier.
 - P1 : EXP HSR + cônes de lumière ; P5X (aucune base fiable) ; coûts d'armes Genshin ; Capturing Radiance dans le modèle.
 - P1 : saisie manuelle des vœux P5X ; multi-comptes UIGF.
 - P2 : plus de recommandations de builds ; thème clair amélioré ; pools séparés dans la simulation P5X.

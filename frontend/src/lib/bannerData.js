@@ -96,8 +96,22 @@ export function buildHsr(y) {
 
 // Current version = version of the running phased banners (newest start wins).
 export function currentVersion(gs) {
-  const cur = allBanners(gs).filter((b) => b.version && !b.permanent && phaseOf(b) === "current").sort((a, b) => b.start.localeCompare(a.start))[0];
+  const cur = allBanners(gs).filter((b) => b.version && !b.permanent && b.end && phaseOf(b) === "current").sort((a, b) => b.start.localeCompare(a.start) || (a.long ? 1 : 0) - (b.long ? 1 : 0))[0];
   return cur ? { version: cur.version, phase: cur.phase != null ? cur.phase + 1 : null } : null;
+}
+
+// merge + keep goal links valid when banner ids change (relink to the new banner holding the same item and start)
+export function applyDb(g, db) {
+  const old = new Map((g.bannerDb?.banners || []).map((b) => [b.id, b]));
+  g.bannerDb = mergeDb(g.bannerDb, db);
+  const ids = new Set(g.bannerDb.banners.map((b) => b.id));
+  for (const goal of g.goals) {
+    if (!goal.bannerId || ids.has(goal.bannerId) || !old.has(goal.bannerId)) continue;
+    const prev = old.get(goal.bannerId);
+    const nb = g.bannerDb.banners.find((b) => b.items.some((i) => sameItem(i.name, goal.name)) && (b.start || "").slice(0, 10) === (prev.start || "").slice(0, 10));
+    goal.bannerId = nb ? nb.id : "";
+    if (!nb && !goal.targetDate) goal.targetDate = (prev.start || "").slice(0, 10);
+  }
 }
 
 export const SCHEMA = { genshin: 1, hsr: 3, p5x: 1 };
@@ -128,7 +142,11 @@ export const SOURCES = {
   hsr: {
     label: "samsara (communautaire, GitHub benlei/samsara-web) + corrections d'après les annonces officielles HoYoverse",
     urls: { banners: "https://raw.githubusercontent.com/benlei/samsara-web/main/public/data/hsr-banners.yaml" },
-    async load(fetchText) { return buildHsr(parseSamsaraYaml(await fetchText(this.urls.banners))); },
+    async load(fetchText) {
+      const y = parseSamsaraYaml(await fetchText(this.urls.banners));
+      if (!y.fiveStarCharacters?.length) throw new Error("Source HSR vide ou illisible");
+      return buildHsr(y);
+    },
     async loadOld(fetchText) {
       const [b, c, l] = await Promise.all([fetchText(this.urls.banners), fetchText(this.urls.characters), fetchText(this.urls.lightCones)]);
       const raw = extractLiteral(b, "let banners");

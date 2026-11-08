@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { ChevronDown, Check, Plus, RefreshCw, Trash2, Upload, X } from "lucide-react";
 import { useStore, uid, readJSONFile } from "@/lib/store";
-import { allBanners, phaseOf, fetchBannerDb, mergeDb, SOURCES, STATUS, SCHEMA, currentVersion } from "@/lib/bannerData";
+import { allBanners, phaseOf, fetchBannerDb, applyDb, SOURCES, STATUS, SCHEMA, currentVersion } from "@/lib/bannerData";
 import { addGoalFromItem, removeGoal, setOwned, findGoal, prio } from "@/lib/goalOps";
 import { daysUntil, fmtDate } from "@/lib/forecast";
 import { TYPE_LABELS } from "@/lib/importers";
@@ -174,7 +174,7 @@ export function DataSource({ gameId, gs }) {
     setBusy(true);
     try {
       const db = await fetchBannerDb(gameId);
-      update((s) => { s.games[gameId].bannerDb = mergeDb(s.games[gameId].bannerDb, db); });
+      update((s) => applyDb(s.games[gameId], db));
       toast.success(`${db.banners.length} bannières synchronisées`);
     } catch (e) { toast.error("Mise à jour impossible", { description: e.message }); }
     setBusy(false);

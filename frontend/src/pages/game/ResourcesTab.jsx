@@ -12,14 +12,16 @@ import { fetchOfficialHistory } from "@/lib/officialApi";
 function ResourceCards({ gameId, gs }) {
   const { update } = useStore();
   const [draft, setDraft] = useState(() => ({ ...gs.resources }));
+  const [dirty, setDirty] = useState({});
   const [newRes, setNewRes] = useState("");
   const save = () => {
     update((s) => {
       const g = s.games[gameId];
-      g.resources = { ...draft };
+      g.resources = { ...g.resources, ...Object.fromEntries(Object.keys(dirty).map((k) => [k, draft[k]])) };
       g.lastSync = { method: "saisie manuelle", at: new Date().toISOString() };
       g.history.push(snapshot(g));
     });
+    setDirty({});
     toast.success("Ressources enregistrées");
   };
   const addRes = () => {
@@ -43,7 +45,7 @@ function ResourceCards({ gameId, gs }) {
                 {d.custom && <button className="btn btn-ghost btn-sm btn-danger" onClick={() => update((s) => { s.games[gameId].resourceDefs = s.games[gameId].resourceDefs.filter((x) => x.key !== d.key); })}><Trash2 size={13} /></button>}
               </div>
             </div>
-            <NumInput value={draft[d.key]} onChange={(v) => setDraft({ ...draft, [d.key]: v })} testid={`res-input-${d.key}`} />
+            <NumInput value={draft[d.key]} onChange={(v) => { setDraft({ ...draft, [d.key]: v }); setDirty({ ...dirty, [d.key]: true }); }} testid={`res-input-${d.key}`} />
             {d.note && <div className="text-[11px] muted mt-1.5">{d.note}</div>}
           </div>
         ))}

@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { HashRouter, Routes, Route, useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { StoreProvider, useStore } from "@/lib/store";
-import { fetchBannerDb, mergeDb, SOURCES, SCHEMA } from "@/lib/bannerData";
+import { fetchBannerDb, applyDb, SOURCES, SCHEMA } from "@/lib/bannerData";
 import { loadHsrPack } from "@/lib/hsrPack";
 import { Toaster } from "sonner";
 import { useReminders } from "@/lib/useReminders";
@@ -17,7 +17,7 @@ function useAutoBannerUpdate() {
     for (const id of Object.keys(SOURCES)) {
       const db = state.games[id].bannerDb;
       if (db && db.source === SOURCES[id].label && db.schema === SCHEMA[id] && Date.now() - new Date(db.updatedAt) < 3 * 86400000) continue;
-      fetchBannerDb(id).then((next) => update((s) => { s.games[id].bannerDb = mergeDb(s.games[id].bannerDb, next); })).catch(() => {});
+      fetchBannerDb(id).then((next) => update((s) => applyDb(s.games[id], next))).catch(() => {});
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
