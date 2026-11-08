@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState, useEffect } from "react";
 import { toast } from "sonner";
 import { Download, RotateCcw, Upload } from "lucide-react";
 import { GAMES, GAME_IDS } from "@/lib/games";
@@ -6,6 +6,13 @@ import { useStore, exportJSON, readJSONFile, validateBackup, defaultState } from
 import { Section, Field, NumInput } from "@/components/kit";
 import GameLogo from "@/components/GameLogo";
 import MediaLibrary from "@/pages/MediaLibrary";
+
+// Windows: launch hidden in the tray at login
+function AutostartToggle() {
+  const [on, setOn] = useState(false);
+  useEffect(() => { window.gachadesk.getAutostart().then(setOn).catch(() => {}); }, []);
+  return <label className="flex items-center gap-2 text-sm pt-5"><input type="checkbox" checked={on} onChange={async (e) => setOn(await window.gachadesk.setAutostart(e.target.checked))} data-testid="autostart-toggle" /> Lancer au démarrage de Windows (barre système)</label>;
+}
 
 function Rules({ id }) {
   const { state, update } = useStore();
@@ -63,6 +70,7 @@ export default function SettingsPage() {
           <Field label="Thème"><select className="inp" value={state.settings.theme} onChange={(e) => update((s) => { s.settings.theme = e.target.value; })} data-testid="theme-select"><option value="dark">Sombre</option><option value="light">Clair</option></select></Field>
           <label className="flex items-center gap-2 text-sm pt-5"><input type="checkbox" checked={state.settings.notifications} onChange={(e) => update((s) => { s.settings.notifications = e.target.checked; })} data-testid="notif-toggle" /> Notifications activées</label>
           <label className="flex items-center gap-2 text-sm pt-5" title="Au lancement, une fois par jour et à la fermeture d'un jeu (application Windows)"><input type="checkbox" checked={state.settings.autoSync !== false} onChange={(e) => update((s) => { s.settings.autoSync = e.target.checked; })} data-testid="autosync-toggle" /> Synchronisation automatique de la pity</label>
+          {window.gachadesk?.setAutostart && <AutostartToggle />}
           <Field label="Jeux affichés">
             <div className="flex gap-3 flex-wrap">{GAME_IDS.map((id) => (
               <label key={id} className="text-sm flex items-center gap-1.5"><input type="checkbox" checked={state.settings.enabledGames.includes(id)} data-testid={`enable-game-${id}`}

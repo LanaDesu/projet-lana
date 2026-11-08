@@ -1,10 +1,12 @@
-const { app, BrowserWindow, Tray, Menu, nativeImage, shell, ipcMain, net } = require("electron");
+const { app, BrowserWindow, Tray, Menu, nativeImage, shell, ipcMain, net, session } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
 const { execFile } = require("child_process");
 
 let win, tray, quitting = false;
+const hidden = process.argv.includes("--hidden");
+const ICON = path.join(__dirname, "assets", "icon.png");
 app.setAppUserModelId("app.gachadesk.desktop");
 
 // Main-process fetch (no CORS) restricted to official gacha APIs and public data sources.
@@ -108,10 +110,37 @@ ipcMain.on("set-icon", (_e, id) => {
   tray?.setImage(img.resize({ width: 16, height: 16 }));
 });
 
+// ---- Start with Windows (hidden in the tray) ----
+ipcMain.handle("set-autostart", (_e, on) => { app.setLoginItemSettings({ openAtLogin: !!on, args: ["--hidden"] }); return app.getLoginItemSettings().openAtLogin; });
+ipcMain.handle("get-autostart", () => app.getLoginItemSettings().openAtLogin);
+
+// ---- HoYoLAB login: official page in an isolated window; only the session cookie is kept (never the password) ----
+const HOYO = "persist:hoyolab";
+const hoyoCookie = async () => (await session.fromPartition(HOYO).cookies.get({ name: "ltuid_v2" }))[0]?.value || null;
+ipcMain.handle("hoyolab-status", async () => !!(await hoyoCookie()));
+ipcMain.handle("hoyolab-logout", async () => { await session.fromPartition(HOYO).clearStorageData(); return true; });
+ipcMain.handle("hoyolab-login", () => new Promise((resolve) => {
+  const w = new BrowserWindow({ width: 520, height: 780, parent: win, modal: true, title: "Connexion HoYoLAB", autoHideMenuBar: true, icon: ICON, webPreferences: { partition: HOYO, contextIsolation: true, sandbox: true } });
+  w.loadURL("https://www.hoyolab.com/home");
+  let done = false;
+  const t = setInterval(async () => { if (await hoyoCookie() && !done) { done = true; clearInterval(t); w.close(); resolve(true); } }, 1500);
+  w.on("closed", () => { clearInterval(t); if (!done) resolve(false); });
+}));
+ipcMain.handle("hoyolab-roles", async () => {
+  const uid = await hoyoCookie();
+  if (!uid) throw new Error("Non connecté à HoYoLAB");
+  const res = await session.fromPartition(HOYO).fetch(`https://bbs-api-os.hoyolab.com/game_record/card/wapi/getGameRecordCard?uid=${encodeURIComponent(uid)}`, {
+    headers: { "x-rpc-language": "fr-fr", Referer: "https://www.hoyolab.com/", Origin: "https://www.hoyolab.com" }, signal: AbortSignal.timeout(15000) });
+  const j = await res.json();
+  if (j.retcode !== 0) throw new Error(`HoYoLAB : ${j.message}`);
+  const GAME = { 2: "genshin", 6: "hsr" };
+  return (j.data?.list || []).filter((x) => GAME[x.game_id]).map((x) => ({ game: GAME[x.game_id], uid: String(x.game_role_id), nickname: x.nickname, level: x.level, region: x.region_name }));
+});
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 1100, minHeight: 700,
-    backgroundColor: "#07080c", title: "GachaDesk", autoHideMenuBar: true,
+    backgroundColor: "#07080c", title: "GachaDesk", autoHideMenuBar: true, show: !hidden, icon: ICON,
     webPreferences: { contextIsolation: true, sandbox: true, preload: path.join(__dirname, "preload.js") },
   });
   win.loadFile(path.join(__dirname, "web", "index.html"));
@@ -120,7 +149,7 @@ function createWindow() {
 }
 
 function createTray() {
-  tray = new Tray(nativeImage.createEmpty());
+  tray = new Tray(nativeImage.createFromPath(path.join(__dirname, "assets", "tray.png")));
   tray.setToolTip("GachaDesk — rappels actifs");
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: "Ouvrir GachaDesk", click: () => win.show() },
@@ -132,6 +161,12 @@ function createTray() {
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("second-instance", () => { win?.show(); win?.focus(); });
-  app.whenReady().then(() => { createWindow(); createTray(); pollGames(); setInterval(pollGames, 20000); });
+  app.whenReady().then(() => {
+    if (app.isPackaged && !require("fs").existsSync(path.join(app.getPath("userData"), ".autostart-set"))) {
+      app.setLoginItemSettings({ openAtLogin: true, args: ["--hidden"] });
+      fs.writeFileSync(path.join(app.getPath("userData"), ".autostart-set"), "1");
+    }
+    createWindow(); createTray(); pollGames(); setInterval(pollGames, 20000);
+  });
   app.on("before-quit", () => { quitting = true; });
 }

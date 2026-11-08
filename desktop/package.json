@@ -9,7 +9,7 @@
     "build:web": "cd ../frontend && yarn install && cross-env PUBLIC_URL=. GENERATE_SOURCEMAP=false yarn build",
     "copy:web": "node prepare.js",
     "start": "npm run build:web && npm run copy:web && electron .",
-    "dist": "npm run build:web && npm run copy:web && electron-builder --win nsis"
+    "dist": "npm run build:web && npm run copy:web && electron-builder --win nsis --publish never"
   },
   "devDependencies": {
     "cross-env": "^7.0.3",
@@ -19,8 +19,8 @@
   "build": {
     "appId": "app.gachadesk.desktop",
     "productName": "GachaDesk",
-    "files": ["main.js", "preload.js", "web/**/*"],
-    "win": { "target": "nsis" },
+    "files": ["main.js", "preload.js", "web/**/*", "assets/**/*"],
+    "win": { "target": "nsis", "icon": "assets/icon.ico" },
     "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true }
   }
 }

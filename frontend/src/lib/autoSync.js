@@ -8,6 +8,7 @@ import { setOwned } from "@/lib/goalOps";
 import { allBanners, fetchBannerDb, applyDb, SOURCES, SCHEMA } from "@/lib/bannerData";
 import { loadHsrPack } from "@/lib/hsrPack";
 import { fetchProfile, canFetchProfile } from "@/lib/profile";
+import { applyHoyolabRoles } from "@/lib/hoyolab";
 
 export const isDesktop = () => !!window.gachadesk?.findHistoryUrl;
 const today = () => new Date().toDateString();
@@ -90,6 +91,7 @@ export function useAutoSync() {
       }
       if (s.settings.lastDataRefresh !== today()) { loadHsrPack(true).catch(() => {}); update((d) => { d.settings.lastDataRefresh = today(); }); }
       if (s.settings.autoSync === false || !isDesktop()) return;
+      if (s.settings.hoyolab?.linked && new Date(s.settings.hoyolab.at || 0).toDateString() !== today()) applyHoyolabRoles(update).catch(() => {});
       for (const id of s.settings.enabledGames) {
         const acc = s.games[id].account;
         if (acc?.uid && canFetchProfile(id) && (!acc.at || new Date(acc.at).toDateString() !== today())) refreshProfile(id, () => ref.current, update).catch(() => {});

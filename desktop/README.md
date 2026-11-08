@@ -1,19 +1,23 @@
 # GachaDesk — application Windows
 
-## Générer l'installateur (.exe) sur Windows 10/11
-Prérequis : Node.js 18+ et Yarn (`npm i -g yarn`).
+## Obtenir l'installateur sans rien installer (GitHub)
+1. Dans Emergent, cliquez sur « Save to GitHub ».
+2. Sur GitHub, ouvrez l'onglet **Actions** → « Build Windows installer » (lancé automatiquement à chaque envoi, ou « Run workflow »).
+3. À la fin (~10 min), téléchargez l'artefact **GachaDesk-Setup** (zip contenant `GachaDesk Setup 1.0.0.exe`), puis lancez-le.
+   Windows SmartScreen peut afficher « éditeur inconnu » (application non signée) : « Informations complémentaires » → « Exécuter quand même ».
 
+## Générer l'installateur sur votre PC (Windows 10/11)
+Prérequis : Node.js 20 et Yarn (`npm i -g yarn`).
 ```
 cd desktop
-npm install
-npm run dist
+yarn install
+yarn dist
 ```
-L'installateur se trouve dans `desktop/dist/GachaDesk Setup 1.0.0.exe`.
+L'installateur se trouve dans `desktop/dist/`. Lancer sans installer : `yarn start`.
 
-Lancer sans installer : `npm start`.
-
-## Notes
-- Données stockées localement (stockage de l'application). Export/Import JSON dans Paramètres.
-- Fermer la fenêtre la réduit dans la barre système : les rappels continuent. « Quitter » depuis l'icône.
-- Aucune connexion aux comptes de jeu, aucun mot de passe, aucune modification de fichiers du jeu.
-- Ajouter un jeu : une entrée dans `frontend/src/lib/games.js` + un pack de données dans `frontend/src/data/`.
+## Fonctionnement
+- Données stockées localement. Export/Import JSON dans Paramètres.
+- Fermer la fenêtre la réduit dans la barre système (rappels + synchro continuent). « Quitter » depuis l'icône.
+- Démarre avec Windows, discrètement dans la barre système (désactivable dans Paramètres).
+- Pity : lecture du lien d'historique dans le cache/journal du jeu (lecture seule), synchro au lancement, chaque jour et à la fermeture d'un jeu.
+- HoYoLAB : connexion sur la page officielle dans une fenêtre isolée ; seul le cookie de session est conservé par Electron, jamais le mot de passe. Sert au pseudo, UID et niveau.

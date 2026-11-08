@@ -9,6 +9,7 @@ import { allBanners, phaseOf } from "@/lib/bannerData";
 import { prio } from "@/lib/goalOps";
 import GameLogo from "@/components/GameLogo";
 import AccountBox from "@/components/AccountBox";
+import { SyncBar, SyncButton } from "@/components/SyncControls";
 import Countdowns from "@/components/Countdown";
 import { Panel, Section, Gauge, fmt, pct, Empty, NumInput } from "@/components/kit";
 
@@ -47,7 +48,7 @@ function GameCard({ id }) {
             <Link to={`/game/${id}`} className="font-display text-xl font-bold hover:underline">{game.name}</Link>
             <div className="mt-1.5"><AccountBox gameId={id} compact /></div>
           </div>
-          <span className="chip">{gs.lastSync ? `Sync. ${new Date(gs.lastSync.at).toLocaleDateString("fr-FR")}` : "Jamais synchronisé"}</span>
+          <SyncButton id={id} />
         </div>
         <Wallet id={id} gs={gs} />
         <div className="text-xs mt-2"><span className="muted">Pity</span> <span className="font-mono">{pity.count}</span>{pity.guaranteed && <span className="chip chip-accent ml-2">Garanti</span>}</div>
@@ -104,6 +105,7 @@ export default function Dashboard() {
         <div className="label">Vue d'ensemble</div>
         <h1 className="font-display text-4xl font-bold mt-1">Tableau de bord</h1>
         <p className="muted text-sm mt-1">{new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })} · {ids.length} comptes suivis · {plans.reduce((a, b) => a + b, 0)} plans de personnages</p>
+        <div className="mt-4"><SyncBar /></div>
       </header>
       <Countdowns state={state} />
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 stagger">{ids.map((id) => <GameCard key={id} id={id} />)}</div>
