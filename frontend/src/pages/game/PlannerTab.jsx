@@ -6,10 +6,12 @@ import { DATA, planItems, planProgress, defaultPlan } from "@/lib/planner";
 import { Section, Avatar, Bar, Empty, Field, pct } from "@/components/kit";
 import PlanDetail from "@/pages/game/PlanDetail";
 import { Portrait } from "@/components/GameLogo";
+import { useHsrPack } from "@/lib/hsrPack";
 
 function AddPlan({ gameId, gs, onAdded }) {
   const { update } = useStore();
-  const db = DATA[gameId];
+  const pack = useHsrPack();
+  const db = gameId === "hsr" && pack ? { CHARACTERS: Object.values(pack.chars).sort((a, b) => a.name.localeCompare(b.name)) } : DATA[gameId];
   const [charId, setCharId] = useState(db.CHARACTERS[0]?.id || "");
   const [custom, setCustom] = useState({ name: "", element: "", role: "" });
   const free = db.CHARACTERS.filter((c) => !gs.plans.some((p) => p.charId === c.id));
@@ -41,7 +43,8 @@ function AddPlan({ gameId, gs, onAdded }) {
 export default function PlannerTab({ gameId, game, gs }) {
   const [sel, setSel] = useState(gs.plans[0]?.id || null);
   const plan = gs.plans.find((p) => p.id === sel) || gs.plans[0];
-  const meta = DATA[gameId].META;
+  const pack = useHsrPack();
+  const meta = gameId === "hsr" && pack ? { version: "actuelle", updated: new Date(pack.updatedAt).toLocaleDateString("fr-FR"), source: pack.source, costsVerified: true } : DATA[gameId].META;
   return (
     <div className="grid grid-cols-1 xl:grid-cols-[320px_1fr] gap-5">
       <div className="space-y-5">

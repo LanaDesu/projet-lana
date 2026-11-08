@@ -42,11 +42,11 @@ export function wishStats(wishes, gameId) {
   for (const type of Object.keys(TYPES[gameId] || {})) {
     const items = wishes.filter((w) => w.type === type);
     if (!items.length) continue;
-    let count = 0, last5 = null;
+    let count = 0, count4 = 0, last5 = null;
     const five = [];
-    for (const w of items) { count++; if (w.rank === 5) { five.push({ name: w.name, pity: count, time: w.time }); last5 = w; count = 0; } }
+    for (const w of items) { count++; count4++; if (w.rank >= 4) count4 = 0; if (w.rank === 5) { five.push({ name: w.name, pity: count, time: w.time }); last5 = w; count = 0; } }
     out[type] = {
-      total: items.length, pity: count, five,
+      total: items.length, pity: count, pity4: count4, five,
       guaranteed: type === "char" && last5 ? STANDARD_5[gameId].includes(last5.name) : false,
       avg: five.length ? Math.round(five.reduce((a, f) => a + f.pity, 0) / five.length) : null,
     };

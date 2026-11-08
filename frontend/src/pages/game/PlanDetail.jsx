@@ -1,6 +1,7 @@
 import { Trash2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { setOwned } from "@/lib/goalOps";
+import { getHsrPack } from "@/lib/hsrPack";
 import { Portrait } from "@/components/GameLogo";
 import { putMedia, mediaKey } from "@/lib/media";
 import { toast } from "sonner";
@@ -20,10 +21,15 @@ function PortraitButton({ gameId, name }) {
 
 function Targets({ gameId, plan, set }) {
   const g = gameId === "genshin" && !plan.customChar;
-  const talentNames = g ? ["Attaque normale", "Compétence", "Déchaînement"] : ["Compétence 1", "Compétence 2", "Compétence 3"];
+  const hc = gameId === "hsr" ? getHsrPack()?.chars[plan.charId] : null;
+  const talentNames = g ? ["Attaque normale", "Compétence", "Déchaînement"] : hc ? hc.trees.filter((t) => t.max > 1).map((t, k) => `${t.name || ['Attaque normale', 'Compétence', 'Ultime', 'Talent'][k] || 'Compétence ' + (k + 1)} (max ${t.max})`) : ["Compétence 1", "Compétence 2", "Compétence 3"];
   const lvl = (side) => g ? (
     <select className="inp" value={plan[side].level} onChange={(e) => set((p) => { p[side].level = e.target.value; })} data-testid={`plan-${side}-level`}>
       {LEVELS.map((l) => <option key={l.id} value={l.id}>Niv. {l.lv}{l.id.endsWith("+") ? " (élevé)" : ""}</option>)}
+    </select>
+  ) : hc ? (
+    <select className="inp" value={plan[side].level} onChange={(e) => set((p) => { p[side].level = Number(e.target.value); })} data-testid={`plan-${side}-level`}>
+      {[0, 1, 2, 3, 4, 5, 6].map((i) => <option key={i} value={i}>Élévation {i} (niv. max {20 + 10 * i})</option>)}
     </select>
   ) : <NumInput value={plan[side].level} onChange={(v) => set((p) => { p[side].level = v; })} testid={`plan-${side}-level`} />;
   return (
@@ -34,10 +40,13 @@ function Targets({ gameId, plan, set }) {
         {talentNames.map((n, i) => (
           <div key={n} className="contents">
             <span className="font-semibold">{n}</span>
-            <NumInput min={1} max={10} value={plan.current.talents[i]} testid={`plan-cur-talent-${i}`} onChange={(v) => set((p) => { p.current.talents[i] = Math.max(1, Math.min(10, v)); if (p.target.talents[i] < p.current.talents[i]) p.target.talents[i] = p.current.talents[i]; })} />
-            <NumInput min={1} max={10} value={plan.target.talents[i]} testid={`plan-tgt-talent-${i}`} onChange={(v) => set((p) => { p.target.talents[i] = Math.max(p.current.talents[i], Math.min(10, v)); })} />
+            <NumInput min={1} max={10} value={plan.current.talents[i] ?? 1} testid={`plan-cur-talent-${i}`} onChange={(v) => set((p) => { p.current.talents[i] = Math.max(1, Math.min(10, v)); if ((p.target.talents[i] ?? 10) < p.current.talents[i]) p.target.talents[i] = p.current.talents[i]; })} />
+            <NumInput min={1} max={10} value={plan.target.talents[i] ?? 10} testid={`plan-tgt-talent-${i}`} onChange={(v) => set((p) => { p.target.talents[i] = Math.max(p.current.talents[i] ?? 1, Math.min(10, v)); })} />
           </div>
         ))}
+        {hc && <><span className="font-semibold">Traces mineures</span>
+          <label className="text-sm flex items-center gap-2"><input type="checkbox" checked={!!plan.current.minor} onChange={(e) => set((p) => { p.current.minor = e.target.checked; })} /> Déjà débloquées</label>
+          <label className="text-sm flex items-center gap-2"><input type="checkbox" checked={!!plan.target.minor} onChange={(e) => set((p) => { p.target.minor = e.target.checked; })} data-testid="plan-minor" /> Toutes</label></>}
         <span className="font-semibold">{gameId === "hsr" ? "Cône de lumière" : "Arme"}</span>
         <input className="inp" value={plan.current.weapon} placeholder="Actuelle" onChange={(e) => set((p) => { p.current.weapon = e.target.value; })} data-testid="plan-cur-weapon" />
         <input className="inp" value={plan.target.weapon} placeholder="Visée" onChange={(e) => set((p) => { p.target.weapon = e.target.value; })} data-testid="plan-tgt-weapon" />

@@ -3,7 +3,7 @@ import { project, daysUntil } from "@/lib/forecast";
 
 // Monte Carlo: pull on successive goals in date order, sharing one budget and per-banner pity.
 export function simulateSequence(gs, game, goals, tier = "normal", runs = 2000) {
-  const ordered = goals.map((g) => ({ g, days: Math.max(0, daysUntil(g.date) ?? 0) })).sort((a, b) => a.days - b.days);
+  const ordered = goals.filter((g) => !g.done).map((g) => ({ g, days: Math.max(0, daysUntil(g.date) ?? 0) })).sort((a, b) => a.days - b.days);
   const budgets = ordered.map((o) => project(gs, game, o.days, tier, gs.bannerRules.find((r) => r.key === o.g.bannerKey)?.key || "char").pulls);
   const ok = ordered.map(() => 0), spent = ordered.map(() => 0);
   let all = 0;

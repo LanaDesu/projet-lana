@@ -36,6 +36,9 @@ export async function putMedia(key, blob) {
   emit(key);
 }
 
+export async function putData(key, obj) { await tx("readwrite", (s) => s.put(obj, `data:${key}`)); }
+export async function getData(key) { return tx("readonly", (s) => s.get(`data:${key}`)); }
+
 export async function delMedia(key) { await tx("readwrite", (s) => s.delete(key)); emit(key); }
 
 export async function getMediaUrl(key) {

@@ -1,6 +1,8 @@
 import { GAMES } from "@/lib/games";
 import { useStore } from "@/lib/store";
+import { useState } from "react";
 import { useMedia, mediaKey } from "@/lib/media";
+import { hsrCharByName, HSR_RES } from "@/lib/hsrPack";
 
 // Shows the official logo imported by the user; otherwise a plain text badge (no imitation logo).
 export default function GameLogo({ id, size = 28 }) {
@@ -25,14 +27,34 @@ export function GameBackground({ id, opacity }) {
   );
 }
 
-export function Portrait({ game, name, size = 44, fallback }) {
-  const url = useMedia(mediaKey(game, "char", name));
-  if (!url) return fallback;
-  return <img src={url} alt={name} className="rounded-xl object-cover shrink-0" style={{ width: size, height: size, border: "1px solid color-mix(in srgb, var(--accent) 40%, transparent)" }} />;
+// community-hosted official artwork (opt-in): paimon.moe for Genshin, StarRailRes for HSR
+export function remoteArt(game, name, kind = "characters") {
+  if (game === "genshin") return `https://paimon.moe/images/${kind}/${(name || "").toLowerCase().replace(/'/g, "").replace(/\W+/g, "_")}.png`;
+  if (game === "hsr") { const c = hsrCharByName(name); return c?.icon ? `${HSR_RES}/${c.icon}` : null; }
+  return null;
 }
 
-export function ItemIcon({ game, name, size = 22 }) {
-  const url = useMedia(mediaKey(game, "item", name));
+export function Portrait({ game, name, size = 44, fallback }) {
+  const { state } = useStore();
+  const local = useMedia(mediaKey(game, "char", name));
+  const [step, setStep] = useState(0);
+  const remote = state.settings.communityArt ? [remoteArt(game, name), game === "genshin" ? remoteArt(game, name, "weapons") : null].filter(Boolean) : [];
+  const url = local || remote[step];
+  if (!url) return fallback;
+  return <img src={url} alt={name} loading="lazy" onError={() => setStep((s) => s + 1)} className="rounded-xl object-cover shrink-0" style={{ width: size, height: size, border: "1px solid color-mix(in srgb, var(--accent) 40%, transparent)", background: "color-mix(in srgb, var(--accent) 10%, transparent)" }} />;
+}
+
+export function ItemIcon({ game, name, size = 22, src }) {
+  const { state } = useStore();
+  const local = useMedia(mediaKey(game, "item", name));
+  const url = local || (state.settings.communityArt ? src : null);
   if (!url) return null;
-  return <img src={url} alt={name} className="object-contain shrink-0" style={{ width: size, height: size }} />;
+  return <img src={url} alt={name} loading="lazy" className="object-contain shrink-0" style={{ width: size, height: size }} onError={(e) => { e.currentTarget.style.display = "none"; }} />;
+}
+
+export function BannerArt({ b }) {
+  const { state } = useStore();
+  const [err, setErr] = useState(false);
+  if (!state.settings.communityArt || err || b.source !== "paimon.moe" || !b.image) return null;
+  return <img src={`https://paimon.moe/images/banners/${encodeURIComponent(b.name)}%20${b.image}.png`} alt={b.name} loading="lazy" onError={() => setErr(true)} className="w-full max-w-[640px] rounded-lg mb-3" style={{ aspectRatio: "1080/533", objectFit: "cover" }} data-testid="banner-art" />;
 }

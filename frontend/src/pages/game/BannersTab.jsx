@@ -9,7 +9,7 @@ import { TYPE_LABELS } from "@/lib/importers";
 import { Field, Empty } from "@/components/kit";
 import { CalendarView, Timeline, Returns } from "@/pages/game/BannerViews";
 import WishHistory from "@/pages/game/WishHistory";
-import { Portrait } from "@/components/GameLogo";
+import { Portrait, BannerArt } from "@/components/GameLogo";
 
 export function bannerError(b) {
   if (!b.name && !(b.items || []).length) return "Nom ou vedette requis";
@@ -61,6 +61,7 @@ function BannerRow({ gameId, gs, b, open, onToggle }) {
       </button>
       {open && (
         <div className="p-3 pt-0 rise">
+          <BannerArt b={b} />
           <div className="flex flex-wrap gap-2">{b.items.map((i) => <ItemChip key={i.id + i.name} gameId={gameId} gs={gs} item={i} banner={b} />)}</div>
           <div className="flex items-center justify-between mt-3 text-[11px] muted">
             <span>Source : {b.source}</span>

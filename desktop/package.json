@@ -19,7 +19,7 @@
   "build": {
     "appId": "app.gachadesk.desktop",
     "productName": "GachaDesk",
-    "files": ["main.js", "web/**/*"],
+    "files": ["main.js", "preload.js", "web/**/*"],
     "win": { "target": "nsis" },
     "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true }
   }

@@ -22,7 +22,9 @@ export const GAMES = {
     ],
     banners: [
       { key: "char", label: "Personnage (événement)", base: 0.006, softStart: 74, softInc: 0.06, hard: 90, winRate: 0.5, verified: true, note: "« Capturing Radiance » donne ~55 % effectif ; modélisé de façon prudente à 50 %." },
-      { key: "weapon", label: "Arme (événement)", base: 0.007, softStart: 63, softInc: 0.07, hard: 80, winRate: 0.375, verified: true, note: "Chemin de l'épitomé : après 1 échec, l'arme ciblée est garantie." },
+      { key: "weapon", label: "Arme (événement)", base: 0.007, softStart: 63, softInc: 0.07, hard: 80, winRate: 0.375, verified: true, note: "Chemin de l'épitomé : 1 point de destin = l'arme ciblée est garantie au prochain 5★." },
+      { key: "chronicled", label: "Vœu des chroniques", base: 0.006, softStart: 74, softInc: 0.06, hard: 90, winRate: 0.5, verified: true, note: "Pity propre ; chemin chronique avec 1 point de destin." },
+      { key: "standard", label: "Vœu permanent", base: 0.006, softStart: 74, softInc: 0.06, hard: 90, winRate: 1, verified: true, note: "Pity propre, aucune vedette." },
     ],
     income: [
       { id: "daily", label: "Commissions quotidiennes", amount: 60, unit: "currency", period: "day", tier: "base", enabled: true },
@@ -61,6 +63,7 @@ export const GAMES = {
     banners: [
       { key: "char", label: "Personnage (événement)", base: 0.006, softStart: 74, softInc: 0.06, hard: 90, winRate: 0.5, verified: true },
       { key: "lc", label: "Cône de lumière (événement)", base: 0.008, softStart: 66, softInc: 0.07, hard: 80, winRate: 0.75, verified: true },
+      { key: "standard", label: "Saut permanent", base: 0.006, softStart: 74, softInc: 0.06, hard: 90, winRate: 1, verified: true, note: "Pity propre, aucune vedette." },
     ],
     income: [
       { id: "daily", label: "Entraînement quotidien", amount: 60, unit: "currency", period: "day", tier: "base", enabled: true },

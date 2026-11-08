@@ -1,6 +1,7 @@
 import * as G from "@/data/genshin";
 import * as H from "@/data/hsr";
 import * as P from "@/data/p5x";
+import { getHsrPack, hsrRequirements, hsrCharByName } from "@/lib/hsrPack";
 
 export const DATA = { genshin: G, hsr: H, p5x: P };
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -9,8 +10,8 @@ export function defaultPlan(gameId, charId, customChar) {
   const g = gameId === "genshin" && !customChar;
   return {
     id: uid(), charId, customChar: customChar || null, owned: false, goalId: "", targetDate: "",
-    current: { level: g ? "1" : 1, talents: [1, 1, 1], weapon: "", weaponLevel: 1 },
-    target: { level: g ? "90" : 80, talents: [10, 10, 10], weapon: "", weaponLevel: 90, gear: "" },
+    current: { level: g ? "1" : 0, talents: [1, 1, 1, 1, 1], weapon: "", weaponLevel: 1, minor: false },
+    target: { level: g ? "90" : 6, talents: [10, 10, 10, 10, 10], weapon: "", weaponLevel: 90, gear: "", minor: true },
     custom: [], checked: {}, ownedGear: {},
   };
 }
@@ -69,12 +70,17 @@ export function genshinRequirements(char, cur, tgt) {
 export function planItems(gameId, plan) {
   const db = DATA[gameId];
   const char = findChar(gameId, plan.charId, plan);
-  const base = gameId === "genshin" && char?.book ? genshinRequirements(char, plan.current, plan.target) : [];
+  const hc = gameId === "hsr" ? getHsrPack()?.chars[char?.id] : null;
+  const base = gameId === "genshin" && char?.book ? genshinRequirements(char, plan.current, plan.target) : hc ? hsrRequirements(hc, plan.current, plan.target) : [];
   const custom = (plan.custom || []).map((c) => ({ ...c, invKey: `custom:${c.name}`, verified: false, custom: true, src: { type: "custom", where: c.source, energyPerRun: c.energyPerRun, yieldPerRun: c.yieldPerRun } }));
   return { char, items: [...base, ...custom], meta: db.META };
 }
 
 export function findChar(gameId, charId, plan) {
+  if (gameId === "hsr" && getHsrPack()) {
+    const c = getHsrPack().chars[charId] || hsrCharByName(DATA.hsr.CHARACTERS.find((x) => x.id === charId)?.name || plan?.customChar?.name);
+    if (c) return { id: c.id, name: c.name, rarity: c.rarity, element: c.element, weapon: c.path, role: "" };
+  }
   return DATA[gameId].CHARACTERS.find((c) => c.id === charId) || plan?.customChar || null;
 }
 

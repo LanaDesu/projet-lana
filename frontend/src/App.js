@@ -3,6 +3,7 @@ import { HashRouter, Routes, Route, useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { StoreProvider, useStore } from "@/lib/store";
 import { fetchBannerDb, mergeDb, SOURCES } from "@/lib/bannerData";
+import { loadHsrPack } from "@/lib/hsrPack";
 import { Toaster } from "sonner";
 import { useReminders } from "@/lib/useReminders";
 import Layout from "@/components/Layout";
@@ -24,6 +25,7 @@ function useAutoBannerUpdate() {
 
 function Shell() {
   useReminders();
+  useEffect(() => { loadHsrPack().catch(() => {}); }, []);
   useAutoBannerUpdate();
   const loc = useLocation();
   return (

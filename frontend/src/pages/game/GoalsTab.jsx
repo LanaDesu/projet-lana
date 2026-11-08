@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { Play, Plus, Trash2 } from "lucide-react";
+import { Play, Plus, Trash2, CheckCircle2, RotateCcw } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { TIERS } from "@/lib/games";
 import { goalCalc } from "@/lib/goals";
 import { allBanners, phaseOf, itemCatalog } from "@/lib/bannerData";
-import { addGoalFromItem, removeGoal, setOwned, findGoal, PRIORITIES, prio } from "@/lib/goalOps";
+import { addGoalFromItem, removeGoal, setOwned, findGoal, completeGoal, PRIORITIES, prio } from "@/lib/goalOps";
 import { simulateSequence } from "@/lib/simulate";
 import { fmtDate } from "@/lib/forecast";
 import { Section, Field, NumInput, Gauge, Bar, Empty, pct, fmt } from "@/components/kit";
@@ -30,6 +30,7 @@ function GoalCard({ gameId, gs, goal }) {
             {goal.planId && <span className="chip">Plan de préparation lié</span>}
             {goal.rarity === 4 && <span className="chip chip-warn" title="Les calculs modélisent l'obtention d'un 5★ vedette">Calcul 5★ : non adapté aux 4★</span>}
             <div className="flex-1" />
+            <button className="btn btn-sm btn-primary" onClick={() => { update((s) => completeGoal(s, gameId, goal.id)); toast.success(`Objectif « ${goal.name} » accompli`); }} data-testid={`complete-goal-${goal.id}`}><CheckCircle2 size={14} /> Objectif accompli</button>
             <button className="btn btn-ghost btn-sm btn-danger" onClick={() => update((s) => removeGoal(s, gameId, goal.id))} data-testid={`delete-goal-${goal.id}`}><Trash2 size={14} /></button>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-5 gap-2 mt-2 items-end">
@@ -148,7 +149,9 @@ function Simulation({ gameId, game, gs, goals }) {
 
 export default function GoalsTab(props) {
   const { gs } = props;
-  const goals = [...gs.goals].sort((a, b) => prio(a.priority).rank - prio(b.priority).rank || (a.owned - b.owned));
+  const { update } = useStore();
+  const done = gs.goals.filter((g) => g.done).sort((a, b) => (b.doneAt || "").localeCompare(a.doneAt || ""));
+  const goals = gs.goals.filter((g) => !g.done).sort((a, b) => prio(a.priority).rank - prio(b.priority).rank || (a.owned - b.owned));
   return (
     <div className="space-y-5">
       <Section title="Mes objectifs" testid="goals-section">
@@ -158,6 +161,18 @@ export default function GoalsTab(props) {
           {goals.map((g) => <GoalCard key={g.id} {...props} goal={g} />)}
         </div>
       </Section>
+      {done.length > 0 && (
+        <Section title={`Objectifs accomplis · ${done.length}`} testid="goals-done">
+          <div className="space-y-1.5">{done.map((g) => (
+            <div key={g.id} className="flex items-center gap-3 text-sm py-1.5 border-b last:border-0" style={{ borderColor: "var(--line)" }} data-testid={`done-goal-${g.id}`}>
+              <CheckCircle2 size={15} style={{ color: "var(--ok)" }} /><span className="flex-1 font-semibold">{g.name}</span>
+              <span className="text-xs muted">{g.doneAt ? new Date(g.doneAt).toLocaleDateString("fr-FR") : ""}</span>
+              <button className="btn btn-ghost btn-sm" onClick={() => update((s) => completeGoal(s, props.gameId, g.id, false))} data-testid={`restore-goal-${g.id}`}><RotateCcw size={13} /> Réactiver</button>
+              <button className="btn btn-ghost btn-sm btn-danger" onClick={() => update((s) => removeGoal(s, props.gameId, g.id))}><Trash2 size={13} /></button>
+            </div>
+          ))}</div>
+        </Section>
+      )}
       {goals.length > 1 && <Comparison {...props} goals={goals} />}
       {goals.length > 0 && <Simulation {...props} goals={goals} />}
     </div>

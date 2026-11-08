@@ -25,7 +25,7 @@ export const SOURCES = {
           const kindOf = (id) => (type === "weapon" ? "weapon" : type === "char" ? "char" : charIds.has(id) ? "char" : "weapon");
           out.push({
             id: `gi-${type}-${b.start}-${b.shortName || b.name}`, name: b.name, short: b.shortName, type, version: b.version,
-            start: iso(b.start), end: iso(b.end), status: "officiel", dateEstimated: false, source: "paimon.moe",
+            start: iso(b.start), end: iso(b.end), status: "officiel", dateEstimated: false, source: "paimon.moe", image: b.image,
             items: [...(b.featured || []).map((id) => ({ id, name: titleCase(id), rarity: 5, kind: kindOf(id) })),
               ...(b.featuredRare || []).map((id) => ({ id, name: titleCase(id), rarity: 4, kind: kindOf(id) }))],
           });

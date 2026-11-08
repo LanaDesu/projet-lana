@@ -11,7 +11,7 @@ import GameLogo, { Portrait } from "@/components/GameLogo";
 export function topGoals(state) {
   return state.settings.enabledGames.map((id) => {
     const gs = state.games[id];
-    const list = gs.goals.filter((g) => !g.owned).map((g) => ({ g, c: goalCalc(id, gs, g) })).filter((x) => x.c.date && x.c.days != null && x.c.days >= 0)
+    const list = gs.goals.filter((g) => !g.owned && !g.done).map((g) => ({ g, c: goalCalc(id, gs, g) })).filter((x) => x.c.date && x.c.days != null && x.c.days >= 0)
       .sort((a, b) => prio(a.g.priority).rank - prio(b.g.priority).rank || a.c.days - b.c.days);
     return list[0] ? { id, ...list[0] } : null;
   }).filter(Boolean);

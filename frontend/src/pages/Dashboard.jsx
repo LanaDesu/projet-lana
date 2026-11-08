@@ -65,7 +65,12 @@ function GameCard({ id }) {
               );
             })}
           </div>
-          {pending.length === 0 && <div className="text-xs mt-2" style={{ color: "var(--ok)" }}>Tout est terminé pour aujourd'hui.</div>}
+          {pending.length === 0 ? <div className="text-xs mt-2" style={{ color: "var(--ok)" }}>Tout est terminé pour aujourd'hui.</div>
+            : <button className="btn btn-sm btn-primary mt-3 w-full" onClick={() => update((s) => gs.dailyTasks.forEach((t) => toggleDaily(s, id, t.id, true)))} data-testid={`dash-validate-${id}`}><CheckCircle2 size={14} /> Valider les missions du jour</button>}
+          <div className="mt-4 pt-3 border-t flex items-center justify-between gap-2 text-xs" style={{ borderColor: "var(--line)" }} data-testid={`dash-playtime-${id}`}>
+            <span className="muted">Temps de jeu total <span title="Aucune API officielle n'expose le temps de jeu : saisie manuelle (visible dans le jeu ou sur HoYoLAB).">ⓘ</span></span>
+            <input className="inp !w-28 !py-1 text-xs text-right" placeholder="ex. 1 250 h" value={gs.playtime || ""} onChange={(e) => update((s) => { s.games[id].playtime = e.target.value.slice(0, 30); })} data-testid={`dash-playtime-input-${id}`} />
+          </div>
         </div>
       </div>
     </div>
@@ -75,7 +80,7 @@ function GameCard({ id }) {
 export default function Dashboard() {
   const { state } = useStore();
   const ids = state.settings.enabledGames;
-  const goals = ids.flatMap((id) => state.games[id].goals.map((g) => ({ id, g, c: goalCalc(id, state.games[id], g) })))
+  const goals = ids.flatMap((id) => state.games[id].goals.filter((g) => !g.done).map((g) => ({ id, g, c: goalCalc(id, state.games[id], g) })))
     .sort((a, b) => prio(a.g.priority).rank - prio(b.g.priority).rank || (a.g.owned - b.g.owned) || ((a.c.days ?? 9999) - (b.c.days ?? 9999)));
   const banners = ids.flatMap((id) => allBanners(state.games[id]).filter((b) => ["current", "upcoming"].includes(phaseOf(b))).map((b) => ({ id, b, d: daysUntil(b.start), e: daysUntil(b.end) })))
     .sort((a, b) => (a.d ?? 999) - (b.d ?? 999));

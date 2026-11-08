@@ -5,6 +5,7 @@ import { GAMES, GAME_IDS } from "@/lib/games";
 import { putMedia, mediaKey, useMediaCount } from "@/lib/media";
 import MediaSlot from "@/components/MediaSlot";
 import { Section } from "@/components/kit";
+import { useStore } from "@/lib/store";
 
 function Bulk({ id, kind, label }) {
   const ref = useRef();
@@ -27,6 +28,17 @@ function Bulk({ id, kind, label }) {
   );
 }
 
+function CommunityToggle() {
+  const { state, update } = useStore();
+  return (
+    <label className="flex items-start gap-3 p-3 rounded-xl border mb-4 cursor-pointer" style={{ borderColor: "var(--line)" }}>
+      <input type="checkbox" className="mt-1" checked={!!state.settings.communityArt} onChange={(e) => update((s) => { s.settings.communityArt = e.target.checked; })} data-testid="community-art-toggle" />
+      <span className="text-sm"><b>Afficher les illustrations officielles hébergées par les sites communautaires</b> (comme paimon.moe) : portraits, armes et bannières Genshin via paimon.moe, portraits et icônes de matériaux HSR via StarRailRes.
+        <span className="block text-xs muted mt-1">Chargées à la demande depuis Internet, rien n'est intégré à l'application. Les images restent la propriété de HoYoverse, pour un usage personnel. Vos images importées ci-dessous sont toujours prioritaires.</span></span>
+    </label>
+  );
+}
+
 export default function MediaLibrary() {
   return (
     <Section title="Médiathèque officielle" testid="media-library">
@@ -35,6 +47,7 @@ export default function MediaLibrary() {
         (ex. fonds d'écran et kits presse des sites officiels de Genshin Impact, Honkai: Star Rail et Persona 5: The Phantom X) depuis un fichier ou un lien direct.
         Ils sont mis en cache sur cet appareil et fonctionnent hors ligne. Sans image, un fond sobre et le nom du jeu sont affichés.
       </p>
+      <CommunityToggle />
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {GAME_IDS.map((id) => (
           <div key={id} className="p-4 rounded-xl border space-y-4" style={{ borderColor: "var(--line)", "--accent": GAMES[id].accent }} data-testid={`media-card-${id}`}>

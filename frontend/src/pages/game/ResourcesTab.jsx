@@ -6,7 +6,8 @@ import { useStore, snapshot, readJSONFile, uid } from "@/lib/store";
 import { currentPool, pullsFrom } from "@/lib/forecast";
 import { parseWishFile, mergeWishes, wishStats } from "@/lib/importers";
 import { setOwned } from "@/lib/goalOps";
-import { Section, Field, NumInput, fmt, Empty, Tip } from "@/components/kit";
+import { Section, Field, NumInput, fmt, Empty, Tip, Bar } from "@/components/kit";
+import { fetchOfficialHistory } from "@/lib/officialApi";
 
 function ResourceCards({ gameId, gs }) {
   const { update } = useStore();
@@ -65,21 +66,48 @@ function PityEditor({ gameId, gs }) {
       <div className="space-y-4">
         {gs.bannerRules.map((b) => {
           const p = gs.pity[b.key] || { count: 0, guaranteed: false };
+          const gLabel = b.key === "standard" ? null : gameId === "genshin" && (b.key === "weapon" || b.key === "chronicled") ? "Point de destin" : "Garanti";
           return (
-            <div key={b.key} className="grid grid-cols-[1fr_110px_auto] gap-3 items-end">
+            <div key={b.key} className="grid grid-cols-[1fr_90px_80px_auto] gap-3 items-end">
               <div>
                 <div className="font-semibold text-sm">{b.label} {!b.verified && <span className="chip chip-warn ml-1">non vérifié</span>}</div>
                 <div className="text-[11px] muted">Pity max {b.hard}{b.softStart ? ` · soft pity ${b.softStart}` : ""} · {Math.round(b.winRate * 100)} % vedette {b.note && <Tip text={b.note} />}</div>
               </div>
               <Field label="Pity"><NumInput value={p.count} max={b.hard - 1} testid={`pity-${b.key}`} onChange={(v) => update((s) => { s.games[gameId].pity[b.key] = { ...p, count: Math.min(b.hard - 1, v) }; })} /></Field>
-              <label className="flex items-center gap-2 text-sm pb-2 cursor-pointer">
-                <input type="checkbox" checked={p.guaranteed} data-testid={`guarantee-${b.key}`} onChange={(e) => update((s) => { s.games[gameId].pity[b.key] = { ...p, guaranteed: e.target.checked }; })} /> Garanti
-              </label>
+              <Field label="Pity 4★"><NumInput value={p.count4 || 0} max={9} testid={`pity4-${b.key}`} onChange={(v) => update((s) => { s.games[gameId].pity[b.key] = { ...p, count4: v }; })} /></Field>
+              {gLabel ? <label className="flex items-center gap-2 text-sm pb-2 cursor-pointer">
+                <input type="checkbox" checked={p.guaranteed} data-testid={`guarantee-${b.key}`} onChange={(e) => update((s) => { s.games[gameId].pity[b.key] = { ...p, guaranteed: e.target.checked }; })} /> {gLabel}
+              </label> : <span />}
+              <div className="col-span-4 -mt-1"><div className="flex justify-between text-[10px] muted"><span>{p.count}/{b.hard} · soft pity {b.softStart ? (p.count >= b.softStart ? "atteint" : `dans ${b.softStart - p.count}`) : "—"}</span><span>4★ garanti dans {10 - (p.count4 || 0)}</span></div><Bar value={p.count / b.hard} /></div>
             </div>
           );
         })}
       </div>
     </Section>
+  );
+}
+
+function OfficialApi({ gameId, game, apply }) {
+  const [link, setLink] = useState("");
+  const [busy, setBusy] = useState("");
+  const ok = gameId === "genshin" || gameId === "hsr";
+  const run = async () => {
+    setBusy("Connexion…");
+    try { await apply(await fetchOfficialHistory(gameId, link, (n) => setBusy(`${n} vœux récupérés…`)), "API officielle (historique)"); setLink(""); }
+    catch (e) { toast.error("Échec de l'API officielle", { description: e.message }); }
+    setBusy("");
+  };
+  return (
+    <div className="p-3 rounded-xl border space-y-2" style={{ borderColor: "var(--line)" }} data-testid="official-api">
+      <div className="flex items-center gap-2"><CloudOff size={16} className={ok ? "accent" : "muted"} /><span className="font-semibold">API officielle — historique des vœux</span>{ok ? <span className="chip chip-ok">Disponible</span> : <span className="chip chip-warn" data-testid="api-pending">Aucune API publique</span>}</div>
+      {ok ? (
+        <>
+          <div className="text-xs muted">Ouvrez l'historique des vœux dans le jeu, puis collez le lien d'historique (il contient une clé temporaire « authkey » générée par le jeu, valable ~24 h). Lecture seule, aucun mot de passe. Les monnaies et le temps de jeu ne sont pas exposés par cette API.</div>
+          <div className="flex gap-2"><input className="inp text-xs" placeholder="https://…getGachaLog?authkey=… ou lien de la page d'historique" value={link} onChange={(e) => setLink(e.target.value)} data-testid="official-api-link" />
+            <button className="btn btn-primary btn-sm" disabled={!link || !!busy} onClick={run} data-testid="official-api-btn">{busy || "Synchroniser"}</button></div>
+        </>
+      ) : <div className="text-xs muted">{game.apiStatus}</div>}
+    </div>
   );
 }
 
@@ -92,15 +120,19 @@ function SyncPanel({ gameId, game, gs }) {
     e.target.value = "";
     if (!f) return;
     try {
-      const parsed = parseWishFile(await readJSONFile(f), gameId);
+      await apply(parseWishFile(await readJSONFile(f), gameId), "import UIGF");
+    } catch (err) { toast.error(err.message); }
+  };
+  const apply = async (parsed, method) => {
+    try {
       const { wishes, added } = mergeWishes(gs.wishes || [], parsed);
       const stats = wishStats(wishes, gameId);
       update((s) => {
         const g = s.games[gameId];
         g.wishes = wishes;
-        for (const [k, v] of Object.entries(stats)) if (g.pity[k]) g.pity[k] = { count: v.pity, guaranteed: v.guaranteed };
+        for (const [k, v] of Object.entries(stats)) if (g.pity[k]) g.pity[k] = { count: v.pity, count4: v.pity4, guaranteed: k === "char" ? v.guaranteed : g.pity[k].guaranteed };
         for (const n of new Set(wishes.filter((w) => w.rank >= 4).map((w) => w.name))) setOwned(s, gameId, n, true);
-        g.lastSync = { method: "import UIGF", at: new Date().toISOString() };
+        g.lastSync = { method, at: new Date().toISOString() };
         delete g.wishImport;
       });
       toast.success(`${added} nouveau(x) vœu(x) ajouté(s) · ${wishes.length} au total`, { description: "Pity mis à jour pour les bannières présentes dans le fichier. Détails : onglet Bannières › Mes vœux." });
@@ -109,14 +141,7 @@ function SyncPanel({ gameId, game, gs }) {
   return (
     <Section title="Synchronisation" testid="sync-section">
       <div className="space-y-3 text-sm">
-        <div className="flex items-start gap-3 p-3 rounded-xl border" style={{ borderColor: "var(--line)" }}>
-          <CloudOff size={18} className="muted mt-0.5" />
-          <div className="flex-1">
-            <div className="font-semibold">API officielle</div>
-            <div className="text-xs muted">{game.apiStatus}</div>
-          </div>
-          <span className="chip chip-warn" data-testid="api-pending">En attente d'intégration API</span>
-        </div>
+        <OfficialApi gameId={gameId} game={game} gs={gs} apply={apply} />
         <div className="flex items-start gap-3 p-3 rounded-xl border" style={{ borderColor: "var(--line)" }}>
           <FileUp size={18} className="accent mt-0.5" />
           <div className="flex-1">

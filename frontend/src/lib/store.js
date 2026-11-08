@@ -35,13 +35,20 @@ function defaultGame(g) {
 export function defaultState() {
   return {
     version: 1,
-    settings: { notifications: true, reminderMinutes: 60, theme: "dark", accentIntensity: 1, enabledGames: [...GAME_IDS] },
+    settings: { communityArt: false, notifications: true, reminderMinutes: 60, theme: "dark", accentIntensity: 1, enabledGames: [...GAME_IDS] },
     games: Object.fromEntries(GAME_IDS.map((id) => [id, defaultGame(GAMES[id])])),
     reminders: [],
   };
 }
 
-function migrateGame(g) {
+function migrateGame(g, id) {
+  if (id) {
+    const def = GAMES[id].banners;
+    for (const b of def) if (!g.bannerRules.some((r) => r.key === b.key)) g.bannerRules.push({ ...b });
+    for (const r of g.bannerRules) if (!g.pity[r.key]) g.pity[r.key] = { count: 0, guaranteed: false };
+    for (const p of Object.values(g.pity)) if (p.count4 == null) p.count4 = 0;
+  }
+  g.playtime = g.playtime || "";
   g.banners = g.banners.map((b) => (Array.isArray(b.items) ? b : {
     ...b, status: b.status || "officiel", source: "manuel",
     items: b.featured ? [{ id: b.featured, name: b.featured, rarity: 5, kind: b.type === "weapon" || b.type === "lc" ? "weapon" : "char" }] : [],
@@ -56,7 +63,7 @@ function load() {
     if (!raw) return defaultState();
     const s = JSON.parse(raw);
     const d = defaultState();
-    for (const id of GAME_IDS) s.games[id] = migrateGame({ ...d.games[id], ...(s.games[id] || {}) });
+    for (const id of GAME_IDS) s.games[id] = migrateGame({ ...d.games[id], ...(s.games[id] || {}) }, id);
     s.settings = { ...d.settings, ...s.settings };
     s.settings.enabledGames = s.settings.enabledGames.filter((g) => GAME_IDS.includes(g));
     return s;
@@ -126,6 +133,6 @@ export function validateBackup(obj) {
   }
   if (!Array.isArray(obj.reminders) || !Array.isArray(obj.settings.enabledGames)) throw new Error("Sauvegarde incomplète (paramètres)");
   obj.settings.enabledGames = obj.settings.enabledGames.filter((g) => GAME_IDS.includes(g));
-  for (const id of GAME_IDS) obj.games[id] = migrateGame({ ...defaultState().games[id], ...obj.games[id] });
+  for (const id of GAME_IDS) obj.games[id] = migrateGame({ ...defaultState().games[id], ...obj.games[id] }, id);
   return obj;
 }
