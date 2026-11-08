@@ -16,6 +16,7 @@ const today = () => new Date().toDateString();
 // merges new wishes (never deletes history) and updates pity/guarantee for the banner types present
 export function applyWishes(s, gameId, parsed, method) {
   const g = s.games[gameId];
+  if (gameId === "p5x") for (const w of g.wishes || []) if (!w.id.includes(":")) w.id = `${w.id}:${w.name}`;
   const { wishes, added } = mergeWishes(g.wishes || [], parsed);
   const std = gameId === "p5x" ? (allBanners(g).find((b) => b.permanent)?.items || []).map((i) => i.name) : undefined;
   const stats = wishStats(wishes, gameId, std);
@@ -46,6 +47,9 @@ export async function syncGame(gameId, getState, update, link, onProgress) {
     throw e;
   }
   const parsed = await fetchOfficialHistory(gameId, url, onProgress);
+  const known = getState().games[gameId];
+  if (parsed.account?.uid && known.account?.uid && parsed.account.uid !== known.account.uid && known.wishes?.length)
+    throw new Error(`Ce lien appartient à l'UID ${parsed.account.uid}, différent du compte suivi (${known.account.uid}). Changez d'abord l'UID (crayon à côté du pseudo) pour repartir sur ce compte.`);
   let res = { added: 0, total: getState().games[gameId].wishes?.length || 0 };
   update((s) => {
     if (parsed.length) res = applyWishes(s, gameId, parsed, method);
@@ -53,16 +57,17 @@ export async function syncGame(gameId, getState, update, link, onProgress) {
     s.games[gameId].historyLink = url;
     s.games[gameId].autoSync = { at: new Date().toISOString(), ok: true, msg: parsed.length ? `${res.added} nouveau(x) vœu(x)` : "aucun vœu dans l'historique (90 derniers jours / 6 mois selon le jeu)" };
   });
-  await refreshProfile(gameId, getState, update).catch(() => {});
+  await refreshProfile(gameId, getState, update, parsed.account?.uid).catch(() => {});
   return res;
 }
 
 // nickname + level from the public profile (Enka.Network) once the UID is known
-export async function refreshProfile(gameId, getState, update) {
-  const uid = getState().games[gameId].account?.uid;
+export async function refreshProfile(gameId, getState, update, uidHint) {
+  const uid = uidHint || getState().games[gameId].account?.uid;
   if (!canFetchProfile(gameId) || !uid) return null;
   const p = await fetchProfile(gameId, uid);
-  update((s) => { s.games[gameId].account = { ...(s.games[gameId].account || {}), ...p }; });
+  // apply only if the account still has this UID (no stale overwrite)
+  update((s) => { const a = s.games[gameId].account || {}; if (!a.uid || a.uid === p.uid) s.games[gameId].account = { ...a, ...p }; });
   return p;
 }
 

@@ -13,10 +13,17 @@ function Editor({ gameId, acc, onDone }) {
     if (uid && !/^\d{6,12}$/.test(uid)) return toast.error("UID invalide (6 à 12 chiffres)");
     const lv = f.level === "" ? null : Number(f.level);
     if (lv != null && !(lv >= 1 && lv <= 999)) return toast.error("Niveau invalide");
-    update((s) => { s.games[gameId].account = { ...(s.games[gameId].account || {}), nickname: f.nickname.trim().slice(0, 40), uid, level: lv, source: "saisie manuelle" }; });
+    const g = state.games[gameId];
+    const switching = uid && acc.uid && uid !== acc.uid && g.wishes?.length;
+    if (switching && !window.confirm(`Changer de compte (UID ${acc.uid} → ${uid}) ? L'historique de vœux de l'ancien compte (${g.wishes.length} vœux) sera retiré pour ne pas mélanger les pity. Exportez une sauvegarde avant si besoin.`)) return;
+    update((s) => {
+      const d = s.games[gameId];
+      if (switching) { d.wishes = []; d.historyLink = ""; }
+      d.account = { ...(switching ? {} : d.account || {}), nickname: f.nickname.trim().slice(0, 40), uid, level: lv, source: "saisie manuelle" };
+    });
     onDone();
     if (uid && canFetchProfile(gameId)) {
-      try { await refreshProfile(gameId, () => ({ ...state, games: { ...state.games, [gameId]: { ...state.games[gameId], account: { uid } } } }), update); toast.success("Profil lu via Enka.Network"); }
+      try { await refreshProfile(gameId, () => state, update, uid); toast.success("Profil lu via Enka.Network"); }
       catch (e) { toast(e.message); }
     }
   };
@@ -45,7 +52,7 @@ export default function AccountBox({ gameId, compact }) {
   return (
     <div className={`flex items-center gap-2 flex-wrap ${compact ? "text-xs" : "text-sm"}`} data-testid={`account-box-${gameId}`}>
       <UserRound size={compact ? 13 : 15} className="accent" />
-      <span className="font-semibold" data-testid={`account-name-${gameId}`}>{acc.nickname || "Pseudo inconnu"}</span>
+      <span className="font-semibold truncate max-w-[11rem]" title={acc.nickname || ""} data-testid={`account-name-${gameId}`}>{acc.nickname || "Pseudo inconnu"}</span>
       <span className="chip font-mono" data-testid={`account-uid-label-${gameId}`}>UID {acc.uid || "—"}</span>
       <span className="chip chip-accent" data-testid={`account-level-label-${gameId}`}>{LEVEL_LABEL[gameId]} {acc.level ?? "—"}</span>
       {!compact && acc.worldLevel != null && <span className="chip">{WORLD_LABEL[gameId]} {acc.worldLevel}</span>}

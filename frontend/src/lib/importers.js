@@ -29,8 +29,10 @@ export function parseP5xPayload(json) {
   if (!out.length) throw new Error("Aucun historique trouvé");
   // profile fields, only if the payload carries them
   const src = { ...(json.info || {}), ...(json.user || {}), ...json };
-  const acc = { uid: src.uid ?? src.userId ?? src.user_id, nickname: src.nickname ?? src.name, level: src.level };
-  if (acc.uid != null || typeof acc.nickname === "string") out.account = { ...(acc.uid != null ? { uid: String(acc.uid) } : {}), ...(typeof acc.nickname === "string" ? { nickname: acc.nickname } : {}), ...(Number(acc.level) > 0 ? { level: Number(acc.level) } : {}) };
+  const uid = String(src.uid ?? src.userId ?? src.user_id ?? "").trim();
+  const nick = typeof (src.nickname ?? src.name) === "string" ? (src.nickname ?? src.name).trim().slice(0, 40) : "";
+  const acc = { ...(uid ? { uid } : {}), ...(nick ? { nickname: nick } : {}), ...(Number(src.level) > 0 ? { level: Number(src.level) } : {}) };
+  if (Object.keys(acc).length) out.account = acc;
   return out;
 }
 export const TYPE_LABELS = { char: "Personnage", weapon: "Arme", lc: "Cône de lumière", chronicled: "Chroniques", standard: "Permanente", beginner: "Débutant" };

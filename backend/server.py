@@ -93,6 +93,8 @@ from urllib.parse import urlparse
 from fastapi import HTTPException
 from fastapi.responses import Response
 
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
 RELAY_HOSTS = re.compile(r"(^|\.)(hoyoverse\.com|mihoyo\.com)$|^enka\.network$|^p5x\.iant\.kr$")
 
 

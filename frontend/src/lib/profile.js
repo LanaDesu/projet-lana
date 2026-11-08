@@ -13,6 +13,6 @@ export async function fetchProfile(gameId, uid) {
   if (!/^\d{6,12}$/.test(String(uid || ""))) throw new Error("UID invalide");
   const j = JSON.parse(await getText(URLS[gameId](uid)));
   const p = gameId === "genshin" ? j.playerInfo : j.detailInfo;
-  if (!p) throw new Error("Profil introuvable (UID inexistant ou profil privé)");
+  if (!p || (!p.nickname && !p.level)) throw new Error("Profil introuvable (UID inexistant ou profil privé)");
   return { uid: String(uid), nickname: p.nickname || "", level: p.level || null, worldLevel: p.worldLevel ?? null, source: "Enka.Network", at: new Date().toISOString() };
 }

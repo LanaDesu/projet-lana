@@ -118,6 +118,7 @@ export function AutoSync({ gameId, gs, onDone }) {
           ? "Ouvrez l'historique des invocations dans P5X (PC) : l'application lit le lien dans le journal du jeu (méthode lufel.net / P5X_Gacha_Link), puis l'envoie au service communautaire p5x.iant.kr utilisé par lufel.net pour lire l'historique."
           : "Ouvrez l'historique des vœux dans le jeu : l'application lit le lien temporaire (authkey, ~24 h) dans le cache du jeu, comme paimon.moe, puis interroge l'API officielle en lecture seule."}
         {" "}Synchronisation au lancement, chaque jour et à la fermeture du jeu. Aucun mot de passe.
+        {gameId === "p5x" && <span className="block mt-1" data-testid="p5x-steam-note">Connexion Steam : non disponible. Steam ne donne accès ni à l'historique d'invocations ni au profil de P5X (ces données sont sur les serveurs du jeu) ; le lien d'historique reste la seule méthode.</span>}
       </div>
       <button className="btn btn-primary btn-sm w-full" disabled={!!busy || (!desktop && !gs.historyLink)} onClick={() => run(false)} data-testid="auto-sync-btn">{busy || (desktop ? "Synchroniser maintenant" : "Resynchroniser avec le dernier lien")}</button>
       <div className="flex gap-2"><input className="inp text-xs" placeholder={gameId === "p5x" ? "https://euweb.p5xjpupd.com/… (lien d'historique)" : "https://…getGachaLog?authkey=…"} value={link} onChange={(e) => setLink(e.target.value)} data-testid="official-api-link" />

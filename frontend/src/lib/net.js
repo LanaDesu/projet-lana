@@ -6,9 +6,9 @@ export async function getText(url) {
     r = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/relay`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) });
   } catch { throw new Error("Serveur de synchronisation injoignable : vérifiez votre connexion."); }
   const text = await r.text();
-  let detail = null;
-  try { detail = JSON.parse(text).detail; } catch { /* upstream body */ }
-  if (typeof detail === "string") throw new Error(detail);
-  if (!r.ok && !text) throw new Error(`Service indisponible (${r.status})`);
+  let json = null;
+  try { json = JSON.parse(text); } catch { /* not JSON */ }
+  if (typeof json?.detail === "string") throw new Error(json.detail);
+  if (!r.ok && !json) throw new Error(`Service distant indisponible (${r.status}), réessayez plus tard`);
   return text;
 }

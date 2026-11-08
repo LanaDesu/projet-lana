@@ -134,7 +134,7 @@ function Comparison({ gameId, gs, goals }) {
 function Simulation({ gameId, game, gs, goals }) {
   const [tier, setTier] = useState("normal");
   const [run, setRun] = useState(null);
-  const dated = goals.filter((g) => !g.owned).map((g) => ({ ...g, date: goalCalc(gameId, gs, g).date })).filter((g) => g.date);
+  const dated = goals.filter((g) => !g.owned).map((g) => { const c = goalCalc(gameId, gs, g); return { ...g, date: c.date, rules: c.rules }; }).filter((g) => g.date);
   const sig = JSON.stringify([tier, dated, gs.resources, gs.pity, gs.income, gs.bannerRules]);
   const res = run && run.sig === sig ? run.res : null;
   const setRes = (r) => setRun(r ? { sig, res: r } : null);

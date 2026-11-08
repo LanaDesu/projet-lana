@@ -13,7 +13,7 @@ export function nextBannerFor(gs, name) {
 export function goalCalc(gameId, gs, goal) {
   const game = GAMES[gameId];
   const linked = allBanners(gs).find((b) => b.id === goal.bannerId);
-  const banner = linked && phaseOf(linked) !== "past" ? linked : nextBannerFor(gs, goal.name);
+  const banner = linked && phaseOf(linked) !== "past" && !linked.permanent ? linked : nextBannerFor(gs, goal.name) || (linked?.permanent ? linked : null);
   const key = banner ? bannerKeyFor(gameId, banner.type, goal.kind) : goal.bannerKey;
   let rules = gs.bannerRules.find((b) => b.key === key) || gs.bannerRules[0];
   const pity = gs.pity[rules.key] || { count: 0, guaranteed: false };
@@ -27,7 +27,15 @@ export function goalCalc(gameId, gs, goal) {
     guaranteed = false;
   }
   const count = Math.max(0, Math.min(rules.hard - 1, Math.round(pity.count || 0)));
-  const stats = pullStats(rules, count, guaranteed, Math.max(1, Math.min(7, Math.round(goal.copies || 1))));
+  const copies = Math.max(1, Math.min(7, Math.round(goal.copies || 1)));
+  const stats = pullStats(rules, count, guaranteed, copies);
+  if (rules.noGuarantee) {
+    // exact mean: copies / share 5★ needed; the first one starts from the current pity
+    const any = { ...rules, winRate: 1, noGuarantee: false };
+    const e0 = pullStats(any, 0, false, 1).expectedRaw, ep = pullStats(any, count, false, 1).expectedRaw;
+    stats.expectedRaw = ep + (copies / rules.winRate - 1) * e0;
+    stats.expected = Math.round(stats.expectedRaw);
+  }
   const available = pullsFrom(currentPool(gs, rules.key), gs.pullCost);
   const hist = itemHistory(gs, goal.name);
   const estDate = !goal.targetDate && !banner && hist?.upcoming ? hist.upcoming.start : null;

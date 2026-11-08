@@ -32,6 +32,9 @@ export async function fetchOfficialHistory(gameId, link, onProgress) {
   try { u = new URL(link.trim()); } catch { throw new Error("Lien invalide"); }
   const q = new URLSearchParams(u.search || u.hash.split("?")[1] || "");
   if (!q.get("authkey")) throw new Error("Le lien ne contient pas d'authkey (ouvrez l'historique des vœux dans le jeu puis réessayez)");
+  const biz = q.get("game_biz");
+  if (biz && !biz.startsWith(gameId === "genshin" ? "hk4e_" : "hkrpg_")) throw new Error(`Ce lien est celui de ${gameId === "genshin" ? "Star Rail" : "Genshin Impact"}, pas de ce jeu`);
+  if (!OFFICIAL_HOST.test(u.hostname)) throw new Error("Ce lien ne provient pas d'un domaine HoYoverse officiel");
   const base = u.pathname.includes("getGachaLog") && OFFICIAL_HOST.test(u.hostname) ? `${u.origin}${u.pathname}` : cfg.host;
   const list = [];
   for (const type of cfg.types) {

@@ -11,14 +11,14 @@ export function simulateSequence(gs, game, goals, tier = "normal", runs = 2000) 
     const pity = Object.fromEntries(gs.bannerRules.map((b) => [b.key, { c: Math.min(b.hard - 1, gs.pity[b.key]?.count || 0), g: !!gs.pity[b.key]?.guaranteed }]));
     let used = 0, allOk = true;
     ordered.forEach((o, k) => {
-      const rules = gs.bannerRules.find((b) => b.key === o.g.bannerKey) || gs.bannerRules[0];
+      const rules = o.g.rules || gs.bannerRules.find((b) => b.key === o.g.bannerKey) || gs.bannerRules[0];
       const p = pity[rules.key];
       let got = 0, n = 0;
       const need = Math.max(1, o.g.copies || 1);
       while (got < need && used < budgets[k]) {
         used++; n++; p.c++;
         if (Math.random() < rateAt(rules, p.c)) {
-          if (p.g || Math.random() < rules.winRate) { got++; p.g = false; } else p.g = true;
+          if (p.g || Math.random() < rules.winRate) { got++; p.g = false; } else if (!rules.noGuarantee) p.g = true;
           p.c = 0;
         }
       }

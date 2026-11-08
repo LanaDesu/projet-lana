@@ -9,12 +9,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { AutoSync } from "@/pages/game/ResourcesTab";
 import { hoyolabAvailable, hoyolabStatus, hoyolabLogin, hoyolabLogout, applyHoyolabRoles } from "@/lib/hoyolab";
 
+// banners refresh (result reported separately) + pity sync
 export async function syncOne(id, state, update) {
-  const tasks = [];
-  if (SOURCES[id]) tasks.push(fetchBannerDb(id).then((db) => update((s) => applyDb(s.games[id], db))).catch(() => {}));
-  const r = await syncGame(id, () => state, update).catch((e) => { syncError(update, id, e); throw e; });
-  await Promise.all(tasks);
-  return r;
+  const banners = SOURCES[id] ? fetchBannerDb(id).then((db) => { update((s) => { applyDb(s.games[id], db); delete s.games[id].bannerError; }); return true; })
+    .catch((e) => { update((s) => { s.games[id].bannerError = { at: new Date().toISOString(), msg: e.message }; }); return false; }) : Promise.resolve(true);
+  try { const r = await syncGame(id, () => state, update); r.bannersOk = await banners; return r; }
+  catch (e) { syncError(update, id, e); e.bannersOk = await banners; throw e; }
 }
 
 // per-game sync button for dashboard cards
@@ -69,7 +69,9 @@ export function SyncBar() {
     const need = ids.filter((_, k) => res[k].status === "rejected" && res[k].reason.needsLink);
     const failed = res.map((r, k) => r.status === "rejected" && !r.reason.needsLink ? `${GAMES[ids[k]].short} : ${r.reason.message}` : null).filter(Boolean);
     if (failed.length) toast.error(`${ok}/${res.length} jeu(x) synchronisé(s)`, { description: failed.join(" · ") });
-    else toast.success(`Bannières et données à jour · ${ok} pity synchronisée(s)`, { description: need.length ? `Lien d'historique à fournir : ${need.map((i) => GAMES[i].short).join(", ")}` : "Tout est à jour" });
+    const bannerKo = ids.filter((_, k) => (res[k].value || res[k].reason)?.bannersOk === false).map((i) => GAMES[i].short);
+    if (bannerKo.length) toast.error(`Bannières non mises à jour : ${bannerKo.join(", ")}`, { description: "Source indisponible, les données précédentes sont conservées." });
+    if (!failed.length) toast.success(`${ok} pity synchronisée(s)${bannerKo.length ? "" : " · bannières à jour"}`, { description: need.length ? `Lien d'historique à fournir : ${need.map((i) => GAMES[i].short).join(", ")}` : "Tout est à jour" });
     if (need.length) setAsk(need[0]);
     setBusy(false);
   };
