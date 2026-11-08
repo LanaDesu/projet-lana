@@ -140,6 +140,7 @@ export function farmingPlan(gameId, items, inv, plan, energyPerDay, today = new 
     else if (t === "limited") tasks.push({ prio: 1, label: i.name, where: i.src.where, availableToday: true, miss, warn: true });
     else if (t === "exp") { const runs = Math.ceil(miss / EST.expRun.exp); tasks.push({ prio: 6, label: "EXP de personnage", where: "Fleur de la révélation (ligne de ley)", runs, energy: runs * EST.expRun.resin, availableToday: true, est: true }); }
     else if (t === "mora") { const runs = Math.ceil(miss / EST.moraRun.mora); tasks.push({ prio: 7, label: "Mora", where: "Fleur de la richesse (ligne de ley)", runs, energy: runs * EST.moraRun.resin, availableToday: true, est: true }); }
+    else if (t === "hsr") tasks.push({ prio: 3, label: i.name, where: i.src.where, availableToday: true, miss, unknown: true });
     else if (t === "custom") {
       const y = Number(i.src.yieldPerRun), e = Number(i.src.energyPerRun);
       const runs = y > 0 ? Math.ceil(miss / y) : null;

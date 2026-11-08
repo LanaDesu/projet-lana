@@ -15,7 +15,9 @@ App desktop Windows (React + config Electron dans /app/desktop) pour suivre ress
 
 - 2026-11 : section 19 — suppression de toutes les images IA et emblèmes inventés ; médiathèque locale (IndexedDB) pour visuels officiels fournis par l'utilisateur (fond, logo, portraits, icônes matériaux ; fichier, lien direct ou import groupé par nom de fichier), cache hors ligne, voile sombre, fallback sobre ; compte à rebours animé par jeu sur le tableau de bord (objectif prioritaire).
 
+- 2026-11 : pity distincte par bannière (Genshin perso/arme+point de destin/chroniques/permanent, HSR perso/cône/permanent, pity 4★), API officielle d'historique (lien authkey du jeu, fetch via process principal Electron), coûts HSR automatiques (StarRailRes : élévations, traces, traces mineures, crédits), validation d'objectifs accomplis, bouton « Valider les missions du jour », temps de jeu (saisie manuelle), illustrations communautaires opt-in (paimon.moe / StarRailRes).
+
 ## Backlog
-- P1 : coûts HSR/P5X via packs de données importables ; coûts d'armes Genshin.
+- P1 : EXP HSR + cônes de lumière ; P5X (aucune base fiable) ; coûts d'armes Genshin ; Capturing Radiance dans le modèle.
 - P1 : saisie manuelle des vœux P5X ; multi-comptes UIGF.
 - P2 : plus de recommandations de builds ; thème clair amélioré ; pools séparés dans la simulation P5X.

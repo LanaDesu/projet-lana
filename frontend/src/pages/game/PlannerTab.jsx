@@ -6,7 +6,7 @@ import { DATA, planItems, planProgress, defaultPlan } from "@/lib/planner";
 import { Section, Avatar, Bar, Empty, Field, pct } from "@/components/kit";
 import PlanDetail from "@/pages/game/PlanDetail";
 import { Portrait } from "@/components/GameLogo";
-import { useHsrPack } from "@/lib/hsrPack";
+import { useHsrPack, loadHsrPack } from "@/lib/hsrPack";
 
 function AddPlan({ gameId, gs, onAdded }) {
   const { update } = useStore();
@@ -40,6 +40,16 @@ function AddPlan({ gameId, gs, onAdded }) {
   );
 }
 
+function HsrLoading() {
+  const [err, setErr] = useState("");
+  return (
+    <div className="text-xs mb-3 p-2 rounded-lg border" style={{ borderColor: "var(--line)" }} data-testid="hsr-pack-status">
+      {err ? <span style={{ color: "var(--bad)" }}>Base HSR indisponible : {err}</span> : <span className="muted">Chargement de la base de données HSR (StarRailRes)…</span>}
+      <button className="btn btn-sm ml-2" onClick={() => { setErr(""); loadHsrPack(true).catch((e) => setErr(e.message)); }} data-testid="hsr-pack-retry">Réessayer</button>
+    </div>
+  );
+}
+
 export default function PlannerTab({ gameId, game, gs }) {
   const [sel, setSel] = useState(gs.plans[0]?.id || null);
   const plan = gs.plans.find((p) => p.id === sel) || gs.plans[0];
@@ -49,6 +59,7 @@ export default function PlannerTab({ gameId, game, gs }) {
     <div className="grid grid-cols-1 xl:grid-cols-[320px_1fr] gap-5">
       <div className="space-y-5">
         <Section title="Mes personnages" testid="planner-list">
+          {gameId === "hsr" && !pack && <HsrLoading />}
           <AddPlan gameId={gameId} gs={gs} onAdded={setSel} />
           <div className="space-y-2 mt-4">
             {gs.plans.length === 0 && <Empty>Sélectionnez un personnage pour générer son plan de développement.</Empty>}

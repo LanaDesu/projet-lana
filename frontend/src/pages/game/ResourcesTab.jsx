@@ -130,7 +130,8 @@ function SyncPanel({ gameId, game, gs }) {
       update((s) => {
         const g = s.games[gameId];
         g.wishes = wishes;
-        for (const [k, v] of Object.entries(stats)) if (g.pity[k]) g.pity[k] = { count: v.pity, count4: v.pity4, guaranteed: k === "char" ? v.guaranteed : g.pity[k].guaranteed };
+        const types = new Set(parsed.map((w) => w.type));
+        for (const [k, v] of Object.entries(stats)) if (g.pity[k] && types.has(k)) g.pity[k] = { count: v.pity, count4: v.pity4, guaranteed: k === "char" ? v.guaranteed : g.pity[k].guaranteed };
         for (const n of new Set(wishes.filter((w) => w.rank >= 4).map((w) => w.name))) setOwned(s, gameId, n, true);
         g.lastSync = { method, at: new Date().toISOString() };
         delete g.wishImport;
