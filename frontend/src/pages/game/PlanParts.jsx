@@ -6,6 +6,7 @@ import { goalCalc } from "@/lib/goals";
 import { pullStats, probWithin } from "@/lib/gachaMath";
 import { daysUntil, project } from "@/lib/forecast";
 import { Section, NumInput, Empty, fmt, pct, Tip } from "@/components/kit";
+import { ItemIcon } from "@/components/GameLogo";
 
 export function Checklist({ gameId, gs, plan, items, set }) {
   const { update } = useStore();
@@ -29,7 +30,7 @@ export function Checklist({ gameId, gs, plan, items, set }) {
                 <div key={i.id} className="grid grid-cols-[auto_1fr_100px_110px_90px_auto] gap-3 items-center py-1.5 px-2 rounded-lg hover:bg-white/5" data-testid={`mat-row-${i.id}`}>
                   <input type="checkbox" checked={i.qty > 0 && missing === 0} onChange={(e) => set((p) => { if (e.target.checked) p.checked[i.id] = i.qty; else delete p.checked[i.id]; })} data-testid={`mat-check-${i.id}`} />
                   <div className="min-w-0">
-                    <div className={`text-sm font-medium truncate ${missing === 0 && i.qty > 0 ? "line-through muted" : ""}`}>{i.display || i.name}</div>
+                    <div className={`text-sm font-medium truncate flex items-center gap-1.5 ${missing === 0 && i.qty > 0 ? "line-through muted" : ""}`}><ItemIcon game={gameId} name={i.name} />{i.display || i.name}</div>
                     <div className="text-[11px] muted truncate">{i.src?.where || "—"} {!i.verified && <span className="chip chip-warn ml-1 !py-0">saisie manuelle</span>}</div>
                   </div>
                   {i.custom ? <NumInput value={i.qty} onChange={(v) => set((p) => { p.custom.find((c) => c.id === i.id).qty = v; })} testid={`mat-req-${i.id}`} />

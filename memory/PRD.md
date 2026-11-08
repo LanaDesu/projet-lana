@@ -13,6 +13,8 @@ App desktop Windows (React + config Electron dans /app/desktop) pour suivre ress
 - 2026-11 : correctifs QA (validation sauvegarde, remount par jeu, dates locales, revenus ponctuels, rotation domaines…).
 - 2026-11 : section 12 — onglet Bannières (actuelles/à venir/passées, accordéons, ajout/retrait objectif, possédé), calendrier mensuel + chronologie, historique des retours + estimation ESTIMATION, historique des vœux par bannière (fusion sans doublons), gestionnaire d'objectifs (priorités, dates, possédé, ressources, sync plan), comparaison + simulation multi-bannières, identité visuelle par jeu (fonds, emblèmes, polices), logo/accent personnalisables, transitions.
 
+- 2026-11 : section 19 — suppression de toutes les images IA et emblèmes inventés ; médiathèque locale (IndexedDB) pour visuels officiels fournis par l'utilisateur (fond, logo, portraits, icônes matériaux ; fichier, lien direct ou import groupé par nom de fichier), cache hors ligne, voile sombre, fallback sobre ; compte à rebours animé par jeu sur le tableau de bord (objectif prioritaire).
+
 ## Backlog
 - P1 : coûts HSR/P5X via packs de données importables ; coûts d'armes Genshin.
 - P1 : saisie manuelle des vœux P5X ; multi-comptes UIGF.

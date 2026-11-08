@@ -5,6 +5,7 @@ import { useStore, uid } from "@/lib/store";
 import { DATA, planItems, planProgress, defaultPlan } from "@/lib/planner";
 import { Section, Avatar, Bar, Empty, Field, pct } from "@/components/kit";
 import PlanDetail from "@/pages/game/PlanDetail";
+import { Portrait } from "@/components/GameLogo";
 
 function AddPlan({ gameId, gs, onAdded }) {
   const { update } = useStore();
@@ -55,7 +56,7 @@ export default function PlannerTab({ gameId, game, gs }) {
                 <button key={p.id} onClick={() => setSel(p.id)} data-testid={`plan-item-${p.id}`}
                   className={`w-full flex items-center gap-3 p-2.5 rounded-xl border text-left transition-colors ${plan?.id === p.id ? "" : "hover:bg-white/5"}`}
                   style={{ borderColor: plan?.id === p.id ? "var(--accent)" : "var(--line)" }}>
-                  <Avatar name={char?.name} element={char?.element} size={40} />
+                  <Portrait game={gameId} name={char?.name} size={40} fallback={<Avatar name={char?.name} element={char?.element} size={40} />} />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2"><span className="font-semibold text-sm truncate">{char?.name}</span><span className={`chip ${p.owned ? "chip-ok" : "chip-accent"}`}>{p.owned ? "Possédé" : "Souhaité"}</span></div>
                     <div className="flex items-center gap-2 mt-1.5"><div className="flex-1"><Bar value={prog} /></div><span className="text-[11px] muted">{pct(prog)}</span></div>

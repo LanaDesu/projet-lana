@@ -2,7 +2,9 @@ import { useState } from "react";
 import { useParams, Navigate } from "react-router-dom";
 import { GAMES } from "@/lib/games";
 import { useStore } from "@/lib/store";
-import GameLogo from "@/components/GameLogo";
+import GameLogo, { GameBackground } from "@/components/GameLogo";
+import { Link } from "react-router-dom";
+import { ImagePlus } from "lucide-react";
 import ResourcesTab from "@/pages/game/ResourcesTab";
 import GoalsTab from "@/pages/game/GoalsTab";
 import BannersTab from "@/pages/game/BannersTab";
@@ -30,7 +32,7 @@ export default function GamePage() {
   const T = TABS.find((t) => t.id === tab).C;
   return (
     <div className={`relative min-h-full theme-${gameId}`} style={{ "--accent": state.settings.accents?.[gameId] || game.accent, "--accent2": game.accent2 }} data-testid={`game-page-${gameId}`}>
-      <div className="game-bg" style={{ backgroundImage: `url(${process.env.PUBLIC_URL}/bg/${gameId}.jpg)`, opacity: state.settings.bgOpacity ?? 0.55 }} />
+      <GameBackground id={gameId} opacity={state.settings.bgOpacity ?? 0.55} />
       <div className="game-fx" />
       <div className="glow-bg" />
       <div className="relative p-8 max-w-[1500px] mx-auto">
@@ -45,7 +47,10 @@ export default function GamePage() {
             </p>
             </div>
           </div>
-          {game.unverified && <span className="chip chip-warn" data-testid="unverified-badge">Règles et données du jeu non vérifiées : modifiables</span>}
+          <div className="flex items-center gap-2 flex-wrap">
+            {game.unverified && <span className="chip chip-warn" data-testid="unverified-badge">Règles et données du jeu non vérifiées : modifiables</span>}
+            <Link to="/settings#media" className="btn btn-sm" data-testid="open-media-library"><ImagePlus size={13} /> Visuels officiels</Link>
+          </div>
         </header>
         <nav className="game-tabs flex gap-1 mt-6 border-b overflow-x-auto" style={{ borderColor: "var(--line)" }}>
           {TABS.map((t) => (

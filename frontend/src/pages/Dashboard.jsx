@@ -8,6 +8,7 @@ import { goalCalc } from "@/lib/goals";
 import { allBanners, phaseOf } from "@/lib/bannerData";
 import { prio } from "@/lib/goalOps";
 import GameLogo from "@/components/GameLogo";
+import Countdowns from "@/components/Countdown";
 import { Panel, Section, Bar, Gauge, fmt, pct, Empty } from "@/components/kit";
 
 function GameCard({ id }) {
@@ -23,7 +24,7 @@ function GameCard({ id }) {
       <div className="relative">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <div className="label accent">{game.tagline}</div>
+            <div className="flex items-center gap-2"><GameLogo id={id} size={22} /><span className="label accent">{game.tagline}</span></div>
             <Link to={`/game/${id}`} className="font-display text-xl font-bold hover:underline">{game.name}</Link>
           </div>
           <span className="chip">{gs.lastSync ? `Sync. ${new Date(gs.lastSync.at).toLocaleDateString("fr-FR")}` : "Jamais synchronisé"}</span>
@@ -86,6 +87,7 @@ export default function Dashboard() {
         <h1 className="font-display text-4xl font-bold mt-1">Tableau de bord</h1>
         <p className="muted text-sm mt-1">{new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })} · {ids.length} comptes suivis · {plans.reduce((a, b) => a + b, 0)} plans de personnages</p>
       </header>
+      <Countdowns state={state} />
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 stagger">{ids.map((id) => <GameCard key={id} id={id} />)}</div>
       <div className="grid grid-cols-1 xl:grid-cols-5 gap-5">
         <Section title={<span className="flex items-center gap-2"><Target size={18} /> Objectifs actuels</span>} className="xl:col-span-3" testid="dash-goals">

@@ -9,6 +9,7 @@ import { TYPE_LABELS } from "@/lib/importers";
 import { Field, Empty } from "@/components/kit";
 import { CalendarView, Timeline, Returns } from "@/pages/game/BannerViews";
 import WishHistory from "@/pages/game/WishHistory";
+import { Portrait } from "@/components/GameLogo";
 
 export function bannerError(b) {
   if (!b.name && !(b.items || []).length) return "Nom ou vedette requis";
@@ -26,7 +27,7 @@ export function ItemChip({ gameId, gs, item, banner }) {
   return (
     <div className={`flex items-center gap-2 pl-3 pr-1.5 py-1.5 rounded-lg border text-sm ${item.rarity === 5 ? "font-semibold" : ""}`}
       style={{ borderColor: goal ? "var(--accent)" : "var(--line)", background: item.rarity === 5 ? "color-mix(in srgb, var(--accent) 8%, transparent)" : "transparent" }} data-testid={`item-${banner?.id}-${item.id}`}>
-      <span style={{ color: item.rarity === 5 ? "var(--accent)" : "#b9a6ff" }}>{item.rarity}★</span>
+      <Portrait game={gameId} name={item.name} size={26} fallback={<span style={{ color: item.rarity === 5 ? "var(--accent)" : "#b9a6ff" }}>{item.rarity}★</span>} />
       <span className={owned ? "opacity-60" : ""}>{item.name}</span>
       {item.kind === "weapon" && <span className="text-[10px] muted">{gameId === "hsr" ? "cône" : "arme"}</span>}
       {owned && <span className="chip chip-ok !py-0">Possédé</span>}

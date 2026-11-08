@@ -5,6 +5,7 @@ import { GAMES, GAME_IDS } from "@/lib/games";
 import { useStore, exportJSON, readJSONFile, validateBackup, defaultState } from "@/lib/store";
 import { Section, Field, NumInput } from "@/components/kit";
 import GameLogo from "@/components/GameLogo";
+import MediaLibrary from "@/pages/MediaLibrary";
 
 function Rules({ id }) {
   const { state, update } = useStore();
@@ -32,14 +33,6 @@ function Rules({ id }) {
 
 function GameTheme({ id }) {
   const { state, update } = useStore();
-  const onLogo = (e) => {
-    const f = e.target.files?.[0]; e.target.value = "";
-    if (!f) return;
-    if (f.size > 300 * 1024) return toast.error("Logo trop lourd (max 300 Ko)");
-    const r = new FileReader();
-    r.onload = () => update((s) => { s.settings.logos = { ...(s.settings.logos || {}), [id]: r.result }; });
-    r.readAsDataURL(f);
-  };
   return (
     <div className="p-3 rounded-xl border flex items-center gap-3" style={{ borderColor: "var(--line)" }} data-testid={`theme-card-${id}`}>
       <GameLogo id={id} size={40} />
@@ -47,8 +40,7 @@ function GameTheme({ id }) {
         <div className="text-sm font-semibold truncate">{GAMES[id].name}</div>
         <div className="flex items-center gap-2 mt-1.5">
           <input type="color" value={state.settings.accents?.[id] || GAMES[id].accent} onChange={(e) => update((s) => { s.settings.accents = { ...(s.settings.accents || {}), [id]: e.target.value }; })} className="w-7 h-7 rounded bg-transparent" title="Couleur d'accent" data-testid={`accent-${id}`} />
-          <label className="btn btn-sm cursor-pointer">Logo<input type="file" accept="image/*" hidden onChange={onLogo} data-testid={`logo-input-${id}`} /></label>
-          {(state.settings.logos?.[id] || state.settings.accents?.[id]) && <button className="btn btn-sm btn-ghost" onClick={() => update((s) => { delete s.settings.logos?.[id]; delete s.settings.accents?.[id]; })}>Défaut</button>}
+          {state.settings.accents?.[id] && <button className="btn btn-sm btn-ghost" onClick={() => update((s) => { delete s.settings.accents[id]; })}>Couleur par défaut</button>}
         </div>
       </div>
     </div>
@@ -84,6 +76,7 @@ export default function SettingsPage() {
           <input type="range" min="0" max="1" step="0.05" value={state.settings.bgOpacity ?? 0.55} onChange={(e) => update((s) => { s.settings.bgOpacity = Number(e.target.value); })} data-testid="bg-opacity" />
         </Field>
       </Section>
+      <div id="media"><MediaLibrary /></div>
       <Section title="Sauvegarde locale">
         <p className="text-sm muted mb-4">Toutes les données sont stockées sur cet appareil. Exportez-les pour les sauvegarder ou les transférer.</p>
         <div className="flex gap-2 flex-wrap">

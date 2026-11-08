@@ -111,7 +111,7 @@ select.inp option { background: var(--bg2); }
 input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px; }
 
 /* ---------- per-game identities ---------- */
-.game-bg { position: absolute; inset: 0 0 auto 0; height: 560px; background-size: cover; background-position: center 30%; z-index: 0; pointer-events: none;
+.game-bg { position: absolute; inset: 0 0 auto 0; height: 620px; overflow: hidden; z-index: 0; pointer-events: none; background: #000;
   -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0,0,0,.55) 45%, transparent 100%); mask-image: linear-gradient(to bottom, #000 0%, rgba(0,0,0,.55) 45%, transparent 100%); }
 .game-fx { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
 .game-title { font-family: "Chakra Petch", sans-serif; }
@@ -136,3 +136,20 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
 .theme-p5x .btn { border-radius: 2px; }
 .theme-p5x .btn-primary { background: var(--accent); color: #fff; box-shadow: 3px 3px 0 #fff; }
 .theme-p5x .chip { border-radius: 2px; }
+
+.game-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(7,8,12,.35) 0%, rgba(7,8,12,.55) 60%, var(--bg) 100%); }
+
+/* countdown */
+.cd-num { animation: cdtick .45s cubic-bezier(.2,.8,.2,1); color: var(--accent); }
+@keyframes cdtick { from { opacity: .2; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.cd-unit { padding: 8px 4px; border-radius: 10px; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.theme-genshin .cd-title { font-family: "Cinzel", serif; }
+.theme-genshin.cd-card { border-color: rgba(232,192,125,.3); }
+.theme-hsr .cd-title { font-family: "Chakra Petch", sans-serif; text-transform: uppercase; letter-spacing: .1em; }
+.theme-hsr .cd-unit { border: 1px solid rgba(143,211,255,.25); box-shadow: 0 0 14px rgba(143,211,255,.12) inset; }
+.theme-hsr .cd-num { text-shadow: 0 0 14px var(--accent); }
+.theme-p5x .cd-title { font-family: "Anton", sans-serif; font-weight: 400; text-transform: uppercase; font-style: italic; }
+.theme-p5x .cd-unit { border-radius: 0; background: #fff; transform: skewX(-8deg); }
+.theme-p5x .cd-unit .cd-num { color: #0a0b10; }
+.theme-p5x .cd-unit div:last-child { color: var(--accent); }
+.theme-p5x.cd-card { box-shadow: 6px 6px 0 var(--accent); }

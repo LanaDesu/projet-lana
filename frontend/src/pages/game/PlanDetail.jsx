@@ -1,10 +1,22 @@
 import { Trash2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { setOwned } from "@/lib/goalOps";
+import { Portrait } from "@/components/GameLogo";
+import { putMedia, mediaKey } from "@/lib/media";
+import { toast } from "sonner";
 import { planItems, planProgress } from "@/lib/planner";
 import { LEVELS } from "@/data/genshin";
 import { Section, Avatar, Gauge, Field, NumInput } from "@/components/kit";
 import { Checklist, Farming, Recommendations, ForecastLink } from "@/pages/game/PlanParts";
+
+function PortraitButton({ gameId, name }) {
+  return (
+    <label className="text-[10px] muted cursor-pointer hover:underline" data-testid="portrait-upload">
+      Portrait officiel
+      <input type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f || !name) return; try { await putMedia(mediaKey(gameId, "char", name), f); toast.success("Portrait enregistré"); } catch (err) { toast.error(err.message); } }} />
+    </label>
+  );
+}
 
 function Targets({ gameId, plan, set }) {
   const g = gameId === "genshin" && !plan.customChar;
@@ -50,7 +62,10 @@ export default function PlanDetail({ gameId, game, gs, plan }) {
       <div className="panel panel-accent p-5 relative overflow-hidden">
         <div className="glow-bg" />
         <div className="relative flex items-center gap-5 flex-wrap">
-          <Avatar name={char?.name} element={char?.element} size={76} />
+          <div className="flex flex-col items-center gap-1">
+            <Portrait game={gameId} name={char?.name} size={76} fallback={<Avatar name={char?.name} element={char?.element} size={76} />} />
+            <PortraitButton gameId={gameId} name={char?.name} />
+          </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="font-display text-2xl font-bold" data-testid="plan-char-name">{char?.name}</h2>
