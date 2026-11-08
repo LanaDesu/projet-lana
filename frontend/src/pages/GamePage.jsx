@@ -4,7 +4,7 @@ import { GAMES } from "@/lib/games";
 import { useStore } from "@/lib/store";
 import GameLogo, { GameBackground } from "@/components/GameLogo";
 import { Link } from "react-router-dom";
-import { ImagePlus } from "lucide-react";
+import { ImagePlus, Wallet, Flag, Target, TrendingUp, Users, ListChecks } from "lucide-react";
 import ResourcesTab from "@/pages/game/ResourcesTab";
 import GoalsTab from "@/pages/game/GoalsTab";
 import BannersTab from "@/pages/game/BannersTab";
@@ -13,12 +13,12 @@ import DailiesTab from "@/pages/game/DailiesTab";
 import PlannerTab from "@/pages/game/PlannerTab";
 
 const TABS = [
-  { id: "resources", label: "Ressources", C: ResourcesTab },
-  { id: "banners", label: "Bannières", C: BannersTab },
-  { id: "goals", label: "Objectifs", C: GoalsTab },
-  { id: "forecast", label: "Prévisions", C: ForecastTab },
-  { id: "planner", label: "Personnages & farming", C: PlannerTab },
-  { id: "dailies", label: "Missions & rappels", C: DailiesTab },
+  { id: "resources", label: "Ressources", C: ResourcesTab, I: Wallet },
+  { id: "banners", label: "Bannières", C: BannersTab, I: Flag },
+  { id: "goals", label: "Objectifs", C: GoalsTab, I: Target },
+  { id: "forecast", label: "Prévisions", C: ForecastTab, I: TrendingUp },
+  { id: "planner", label: "Personnages & farming", C: PlannerTab, I: Users },
+  { id: "dailies", label: "Missions & rappels", C: DailiesTab, I: ListChecks },
 ];
 
 export default function GamePage() {
@@ -54,10 +54,11 @@ export default function GamePage() {
         </header>
         <nav className="game-tabs flex gap-1 mt-6 border-b overflow-x-auto" style={{ borderColor: "var(--line)" }}>
           {TABS.map((t) => (
-            <button key={t.id} className={`tab ${tab === t.id ? "tab-active" : ""}`} onClick={() => setTab(t.id)} data-testid={`tab-${t.id}`}>{t.label}</button>
+            <button key={t.id} className={`tab ${tab === t.id ? "tab-active" : ""}`} onClick={() => setTab(t.id)} data-testid={`tab-${t.id}`}><span className="inline-flex items-center gap-1.5"><t.I size={14} />{t.label}</span></button>
           ))}
         </nav>
         <div className="mt-6 rise" key={`${gameId}-${tab}`}><T gameId={gameId} game={game} gs={gs} /></div>
+        <p className="text-[10px] muted mt-8" data-testid="official-art-credit">Visuels : illustration et icône officielles ({gameId === "p5x" ? "© SEGA / ATLUS / Perfect World — persona5x.com" : `© HoYoverse — ${gameId === "hsr" ? "hsr.hoyoverse.com" : "genshin.hoyoverse.com"}`}). Remplaçables dans Paramètres › Visuels officiels.</p>
       </div>
     </div>
   );

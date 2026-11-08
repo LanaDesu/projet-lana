@@ -12,7 +12,7 @@ export function parseSamsaraYaml(text) {
   let key = null, cur = null, sec = null, date = null;
   for (const raw of text.split(/\r?\n/)) {
     if (!raw.trim()) continue;
-    const v = (s) => s.replace(/^['"]|['"]$/g, "");
+    const v = (s) => s.replace(/^'(.*)'$/, "$1").replace(/^"(.*)"$/, "$1").replace(/''/g, "'");
     let m;
     if ((m = /^(\w+):\s*$/.exec(raw))) { key = m[1]; out[key] = []; continue; }
     if ((m = /^ {2}- name:\s*(.+)$/.exec(raw))) { cur = { name: v(m[1].trim()), versions: [], dates: [] }; out[key].push(cur); continue; }
@@ -39,6 +39,69 @@ const HSR_VERSIONS = {
   "2.0": "2024-02-06", "2.1": "2024-03-27", "2.2": "2024-05-08", "2.3": "2024-06-19", "2.4": "2024-07-31", "2.5": "2024-09-10",
 };
 
+// Whole-version / long banners and phase end dates checked against official HoYoverse announcements (samsara only lists phase 1 for them).
+export const HSR_OFFICIAL = {
+  checked: "2026-11-08",
+  long: [
+    { version: "4.3", start: "2026-06-24", end: "2026-07-15", char: [], lc: ["This Love, Forever", "Thus Burns the Dawn"], label: "phase 2", types: ["lc"] },
+    { version: "4.4", start: "2026-07-15", end: "2026-08-26", char: ["Himeko • Nova"], lc: ["A Star That Lights the Night"], label: "toute la version" },
+    { version: "4.4", start: "2026-07-24", end: "", char: ["Rin Tohsaka", "Gilgamesh"], lc: ["Flickering Stars", "I Am As You Behold"], label: "collaboration Fate/stay night [UBW], durée longue", no4: true },
+    { version: "4.6", start: "2026-09-28", end: "2026-11-11", char: ["Pearl"], lc: ["Colors for Tomorrow"], label: "toute la version" },
+    { version: "4.7", start: "2026-11-11", end: "2026-12-22", char: ["Aeon ★ Aha"], lc: ['Upon the First Echo of "Aha"'], label: "toute la version" },
+  ],
+  ends: { "2026-06-24": "2026-07-15", "2026-07-15": "2026-08-05", "2026-12-02": "2026-12-22" },
+};
+
+export function buildHsr(y) {
+  const groups = new Map();
+  const long = HSR_OFFICIAL.long;
+  const inLong = (name, type, start) => long.some((l) => (type === "char" ? l.char : l.lc).some((n) => sameItem(n, name)) && start >= l.start && (!l.end || start < l.end));
+  for (const [group, type, rarity] of [["fiveStarCharacters", "char", 5], ["fourStarCharacters", "char", 4], ["fiveStarWeapons", "lc", 5], ["fourStarWeapons", "lc", 4]]) {
+    for (const it of y[group] || []) {
+      it.dates.forEach((d, k) => {
+        if (!d.start) return;
+        const id = `hsr3-${type}-${d.start}`;
+        if (!groups.has(id)) groups.set(id, { id, type, start: d.start, end: "", votes: {}, items: [] });
+        const g = groups.get(id);
+        if (d.end && !g.end) g.end = d.end;
+        const ver = (it.versions[k] || "").split(".").slice(0, 2).join(".");
+        if (rarity === 5 && ver && !inLong(it.name, type, d.start)) g.votes[ver] = (g.votes[ver] || 0) + 1;
+        const item = { id: it.name.toLowerCase().replace(/\W+/g, "_"), name: it.name, rarity, kind: type === "lc" ? "weapon" : "char" };
+        if (!g.items.some((x) => x.name === it.name)) g.items.push(item);
+      });
+    }
+  }
+  const out = [];
+  for (const l of long) for (const type of l.types || ["char", "lc"]) {
+    const names = type === "char" ? l.char : l.lc;
+    const four = l.no4 ? [] : (groups.get(`hsr3-${type}-${l.start}`)?.items || []).filter((i) => i.rarity === 4);
+    out.push({ id: `hsr3-long-${type}-${l.start}`, name: `Version ${l.version} · ${l.label}`, type, version: l.version, start: l.start, end: l.end, status: "officiel", dateEstimated: false, source: "samsara+officiel", long: true,
+      items: [...names.map((n) => ({ id: n.toLowerCase().replace(/\W+/g, "_"), name: n, rarity: 5, kind: type === "lc" ? "weapon" : "char" })), ...four] });
+  }
+  for (const g of groups.values()) {
+    g.items = g.items.filter((i) => i.rarity !== 5 || !inLong(i.name, g.type, g.start));
+    if (!g.items.some((i) => i.rarity === 5)) continue;
+    const version = Object.entries(g.votes).sort((a, b) => b[1] - a[1])[0]?.[0] || "";
+    out.push({ id: g.id, name: version ? `Version ${version}` : "Bannière", type: g.type, version, start: g.start, end: HSR_OFFICIAL.ends[g.start] || g.end, status: "officiel", dateEstimated: false, source: "samsara+officiel", items: g.items.sort((x, z) => z.rarity - x.rarity) });
+  }
+  out.sort((a, b) => a.start.localeCompare(b.start));
+  const phased = out.filter((b) => !b.long);
+  phased.forEach((b) => { if (!b.end) { const nx = phased.find((x) => x.type === b.type && x.start > b.start); if (nx) b.end = nx.start; } });
+  const starts = {};
+  for (const b of phased) if (b.version) (starts[b.version] ||= new Set()).add(b.start);
+  for (const b of phased) if (b.version) { const ph = [...starts[b.version]].sort().indexOf(b.start) + 1; b.phase = ph - 1; b.name = `Version ${b.version} · phase ${ph}`; }
+  out.push(standardBanner("hsr", STANDARD.hsr.items, STANDARD.hsr.start, "samsara+officiel"));
+  return out;
+}
+
+// Current version = version of the running phased banners (newest start wins).
+export function currentVersion(gs) {
+  const cur = allBanners(gs).filter((b) => b.version && !b.permanent && phaseOf(b) === "current").sort((a, b) => b.start.localeCompare(a.start))[0];
+  return cur ? { version: cur.version, phase: cur.phase != null ? cur.phase + 1 : null } : null;
+}
+
+export const SCHEMA = { genshin: 1, hsr: 3, p5x: 1 };
+
 export const SOURCES = {
   genshin: {
     label: "paimon.moe (communautaire, GitHub MadeBaruna/paimon-moe)",
@@ -63,32 +126,9 @@ export const SOURCES = {
     },
   },
   hsr: {
-    label: "samsara (communautaire, GitHub benlei/samsara-web) — dates officielles des phases",
+    label: "samsara (communautaire, GitHub benlei/samsara-web) + corrections d'après les annonces officielles HoYoverse",
     urls: { banners: "https://raw.githubusercontent.com/benlei/samsara-web/main/public/data/hsr-banners.yaml" },
-    async load(fetchText) {
-      const y = parseSamsaraYaml(await fetchText(this.urls.banners));
-      const map = new Map();
-      for (const [group, type, rarity] of [["fiveStarCharacters", "char", 5], ["fourStarCharacters", "char", 4], ["fiveStarWeapons", "lc", 5], ["fourStarWeapons", "lc", 4]]) {
-        for (const it of y[group] || []) {
-          it.dates.forEach((d, k) => {
-            if (!d.start) return;
-            const id = `hsr2-${type}-${d.start}`;
-            if (!map.has(id)) {
-              const ver = it.versions[k] || "";
-              const [a, b, ph] = ver.split(".");
-              map.set(id, { id, name: ver ? `Version ${a}.${b} · phase ${ph || 1}` : "Bannière", type, version: ver ? `${a}.${b}` : "", phase: Number(ph || 1) - 1, start: d.start, end: d.end || "", status: "officiel", dateEstimated: false, source: "samsara", items: [] });
-            }
-            const bn = map.get(id);
-            if (d.end && !bn.end) bn.end = d.end;
-            if (!bn.items.some((x) => x.name === it.name)) bn.items.push({ id: it.name.toLowerCase().replace(/\W+/g, "_"), name: it.name, rarity, kind: type === "lc" ? "weapon" : "char" });
-          });
-        }
-      }
-      const out = [...map.values()].map((b) => ({ ...b, items: b.items.sort((x, z) => z.rarity - x.rarity) })).sort((a, b) => a.start.localeCompare(b.start));
-      out.forEach((b) => { if (!b.end) { const nx = out.find((x) => x.type === b.type && x.start > b.start); if (nx) b.end = addDays(nx.start, -1); } });
-      out.push(standardBanner("hsr", STANDARD.hsr.items, STANDARD.hsr.start, "samsara"));
-      return out;
-    },
+    async load(fetchText) { return buildHsr(parseSamsaraYaml(await fetchText(this.urls.banners))); },
     async loadOld(fetchText) {
       const [b, c, l] = await Promise.all([fetchText(this.urls.banners), fetchText(this.urls.characters), fetchText(this.urls.lightCones)]);
       const raw = extractLiteral(b, "let banners");
@@ -158,7 +198,7 @@ export async function fetchBannerDb(gameId) {
   };
   const banners = await src.load(fetchText);
   if (!banners.length) throw new Error("Source vide");
-  return { banners, updatedAt: new Date().toISOString(), source: src.label };
+  return { banners, updatedAt: new Date().toISOString(), source: src.label, schema: SCHEMA[gameId] };
 }
 
 // merge keeps every previously known banner (history is never deleted)

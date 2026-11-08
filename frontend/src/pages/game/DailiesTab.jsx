@@ -1,26 +1,29 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Bell, CheckCircle2, Circle, Plus, Trash2 } from "lucide-react";
-import { useStore, uid, toggleDaily } from "@/lib/store";
+import { useStore, uid, toggleDaily, visibleTasks, dailyReward } from "@/lib/store";
 import { nextReset, fmtCountdown } from "@/lib/reset";
 import { requestNotifPermission, notify } from "@/lib/notify";
-import { Section, Field, NumInput, Empty } from "@/components/kit";
+import { Section, Field, NumInput, Empty, fmt } from "@/components/kit";
 
 function Tasks({ gameId, gs }) {
   const { update } = useStore();
   const [label, setLabel] = useState("");
-  const left = gs.dailyTasks.filter((t) => !gs.dailies.done[t.id]).length;
+  const tasks = visibleTasks(gs);
+  const left = tasks.filter((t) => !gs.dailies.done[t.id]).length;
   return (
     <Section title="Missions quotidiennes" testid="dailies-section"
       right={<span className={`chip ${left ? "chip-warn" : "chip-ok"}`} data-testid="dailies-remaining">{left ? `${left} restante(s)` : "Terminé"}</span>}>
       <div className="space-y-1.5">
-        {gs.dailyTasks.map((t) => {
+        {tasks.map((t) => {
           const done = !!gs.dailies.done[t.id];
+          const r = dailyReward(gs, t);
           return (
             <div key={t.id} className="flex items-center gap-3 p-2.5 rounded-lg hover:bg-white/5">
               <button onClick={() => update((s) => toggleDaily(s, gameId, t.id, !done))} className="flex items-center gap-3 flex-1 text-left" data-testid={`daily-toggle-${t.id}`}>
                 {done ? <CheckCircle2 size={18} className="accent" /> : <Circle size={18} className="muted" />}
                 <span className={done ? "line-through muted" : "font-medium"}>{t.label}</span>
+                {r && <span className={`chip ${done ? "chip-ok" : ""}`} data-testid={`daily-reward-${t.id}`}>+{fmt(r.amount)} {r.label}</span>}
               </button>
               <button className="btn btn-ghost btn-sm btn-danger" onClick={() => update((s) => { s.games[gameId].dailyTasks = s.games[gameId].dailyTasks.filter((x) => x.id !== t.id); })}><Trash2 size={13} /></button>
             </div>
@@ -31,7 +34,7 @@ function Tasks({ gameId, gs }) {
         <input className="inp" placeholder="Ajouter une tâche quotidienne…" value={label} onChange={(e) => setLabel(e.target.value)} data-testid="new-task-input" />
         <button className="btn" data-testid="add-task-btn" onClick={() => { if (!label.trim()) return; update((s) => { s.games[gameId].dailyTasks.push({ id: uid(), label: label.trim() }); }); setLabel(""); }}><Plus size={14} /></button>
       </div>
-      <p className="text-[11px] muted mt-3">Les cases se réinitialisent automatiquement au reset. Les missions sont validées manuellement (aucune lecture du jeu).</p>
+      <p className="text-[11px] muted mt-3">Les cases se réinitialisent automatiquement au reset. Les missions sont validées manuellement (aucune lecture du jeu). Cocher une mission ajoute sa récompense à votre solde (montant réglable dans Prévisions › revenus) ; la décocher la retire. Cocher une mission ajoute sa récompense à votre solde (montant réglable dans Prévisions › revenus) ; la décocher la retire.</p>
     </Section>
   );
 }

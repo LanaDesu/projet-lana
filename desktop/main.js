@@ -5,13 +5,22 @@ let win, tray, quitting = false;
 app.setAppUserModelId("app.gachadesk.desktop");
 
 // Main-process fetch (no CORS) restricted to the official gacha history API and public data sources.
-const ALLOWED = [/\.hoyoverse\.com$/, /\.mihoyo\.com$/, /^raw\.githubusercontent\.com$/, /^paimon\.moe$/];
+const ALLOWED = [/\.hoyoverse\.com$/, /\.mihoyo\.com$/, /^raw\.githubusercontent\.com$/, /^paimon\.moe$/, /^lufel\.net$/];
 ipcMain.handle("fetch-text", async (_e, url) => {
   const u = new URL(url);
   if (u.protocol !== "https:" || !ALLOWED.some((r) => r.test(u.hostname))) throw new Error("Domaine non autorisé");
   const res = await net.fetch(url);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.text();
+});
+
+// taskbar/window icon follows the open game (official icons bundled in web/official)
+ipcMain.on("set-icon", (_e, id) => {
+  if (!["genshin", "hsr", "p5x"].includes(id) || !win) return;
+  const img = nativeImage.createFromPath(path.join(__dirname, "web", "official", `${id}-icon.png`));
+  if (img.isEmpty()) return;
+  win.setIcon(img);
+  tray?.setImage(img.resize({ width: 16, height: 16 }));
 });
 
 function createWindow() {

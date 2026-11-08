@@ -35,7 +35,8 @@ export const GAMES = {
       { id: "events", label: "Événements & mise à jour (estimation)", amount: 2500, unit: "currency", period: "patch", tier: "optimistic", enabled: true },
     ],
     dailies: [
-      { id: "commissions", label: "4 commissions + récompense Katheryne" },
+      { id: "commissions", label: "4 commissions + récompense Katheryne", income: "daily" },
+      { id: "welkin", label: "Bénédiction de la lune récupérée", income: "welkin", optional: true },
       { id: "resin", label: "Résine dépensée" },
       { id: "checkin", label: "Connexion HoYoLAB (manuel)" },
     ],
@@ -74,7 +75,8 @@ export const GAMES = {
       { id: "events", label: "Événements & mise à jour (estimation)", amount: 2500, unit: "currency", period: "patch", tier: "optimistic", enabled: true },
     ],
     dailies: [
-      { id: "training", label: "Entraînement quotidien (500 pts)" },
+      { id: "training", label: "Entraînement quotidien (500 pts)", income: "daily" },
+      { id: "express", label: "Laissez-passer de l'Express récupéré", income: "express", optional: true },
       { id: "power", label: "Énergie de Trailblaze dépensée" },
       { id: "assign", label: "Missions d'assignation récupérées" },
     ],
@@ -110,7 +112,8 @@ export const GAMES = {
       { id: "events", label: "Événements (estimation)", amount: 0, unit: "currency", period: "patch", tier: "optimistic", enabled: true },
     ],
     dailies: [
-      { id: "missions", label: "Missions quotidiennes" },
+      { id: "missions", label: "Missions quotidiennes", income: "daily" },
+      { id: "sub", label: "Abonnement mensuel récupéré", income: "sub", optional: true },
       { id: "stamina", label: "Endurance dépensée" },
     ],
   },

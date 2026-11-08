@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { ChevronDown, Check, Plus, RefreshCw, Trash2, Upload, X } from "lucide-react";
 import { useStore, uid, readJSONFile } from "@/lib/store";
-import { allBanners, phaseOf, fetchBannerDb, mergeDb, SOURCES, STATUS } from "@/lib/bannerData";
+import { allBanners, phaseOf, fetchBannerDb, mergeDb, SOURCES, STATUS, SCHEMA, currentVersion } from "@/lib/bannerData";
 import { addGoalFromItem, removeGoal, setOwned, findGoal, prio } from "@/lib/goalOps";
 import { daysUntil, fmtDate } from "@/lib/forecast";
 import { TYPE_LABELS } from "@/lib/importers";
@@ -90,6 +90,7 @@ function BannerList({ gameId, gs }) {
       {groups.map(([ph, label]) => {
         let items = list.filter((b) => phaseOf(b) === ph);
         if (ph === "past") items = items.reverse();
+        if (ph === "current") items = [...items].sort((a, b) => (a.end || "9999").localeCompare(b.end || "9999") || b.start.localeCompare(a.start));
         if (!items.length && ph !== "current" && ph !== "upcoming") return null;
         return (
           <div key={ph} data-testid={`banner-group-${ph}`}>
@@ -163,6 +164,12 @@ export function DataSource({ gameId, gs }) {
   const { update } = useStore();
   const [busy, setBusy] = useState(false);
   const src = SOURCES[gameId];
+  const cv = currentVersion(gs);
+  const auto = useRef(false);
+  useEffect(() => {
+    if (src && !auto.current && (!gs.bannerDb || gs.bannerDb.schema !== SCHEMA[gameId])) { auto.current = true; refresh(); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gameId]);
   const refresh = async () => {
     setBusy(true);
     try {
@@ -179,6 +186,7 @@ export function DataSource({ gameId, gs }) {
         {src ? <div>{src.label}</div> : <div style={{ color: "var(--warn)" }}>Aucune source fiable connue pour ce jeu : saisie manuelle uniquement.</div>}
         <div className="muted mt-0.5">Dernière actualisation : <b data-testid="banner-db-updated">{gs.bannerDb ? new Date(gs.bannerDb.updatedAt).toLocaleString("fr-FR") : "jamais"}</b> · {allBanners(gs).length} bannières · historique conservé</div>
       </div>
+      {cv && <span className="chip chip-accent" data-testid="current-version">Version actuelle : {cv.version}{cv.phase ? ` · phase ${cv.phase}` : ""}</span>}
       {src && <button className="btn btn-primary" disabled={busy} onClick={refresh} data-testid="refresh-banners-btn"><RefreshCw size={14} className={busy ? "animate-spin" : ""} /> {busy ? "Mise à jour…" : "Mettre à jour"}</button>}
     </div>
   );

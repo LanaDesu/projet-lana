@@ -1,22 +1,40 @@
 import { Link } from "react-router-dom";
 import { CalendarClock, CheckCircle2, Circle, Target, TrendingUp } from "lucide-react";
 import { GAMES } from "@/lib/games";
-import { useStore, toggleDaily } from "@/lib/store";
-import { currentPool, pullsFrom, project, daysUntil, fmtDate } from "@/lib/forecast";
+import { useStore, toggleDaily, visibleTasks, dailyReward } from "@/lib/store";
+import { project, daysUntil, fmtDate } from "@/lib/forecast";
 import { nextReset, fmtCountdown } from "@/lib/reset";
 import { goalCalc } from "@/lib/goals";
 import { allBanners, phaseOf } from "@/lib/bannerData";
 import { prio } from "@/lib/goalOps";
 import GameLogo from "@/components/GameLogo";
 import Countdowns from "@/components/Countdown";
-import { Panel, Section, Bar, Gauge, fmt, pct, Empty } from "@/components/kit";
+import { Panel, Section, Gauge, fmt, pct, Empty, NumInput } from "@/components/kit";
+
+// main currency + wish tickets, editable in place; daily rewards are added automatically
+function Wallet({ id, gs }) {
+  const { update } = useStore();
+  const main = gs.resourceDefs.find((d) => d.kind === "currency");
+  const defs = gs.resourceDefs.filter((d) => d === main || d.kind === "ticket" || (d.kind === "info" && !d.custom));
+  const set = (key, v) => update((s) => { const g = s.games[id]; g.resources[key] = v; g.lastSync = { method: "saisie manuelle", at: new Date().toISOString() }; });
+  return (
+    <div className="mt-5 space-y-1.5" data-testid={`dash-wallet-${id}`}>
+      <div className="label">Portefeuille</div>
+      {defs.map((d) => (
+        <div key={d.key} className="flex items-center justify-between gap-3 text-sm">
+          <span className={`truncate ${d === main ? "font-semibold" : "muted"}`}>{d.label}</span>
+          <NumInput value={gs.resources[d.key]} onChange={(v) => set(d.key, v)} testid={`dash-wallet-${id}-${d.key}`} className={`inp font-mono !w-28 !py-1 text-right ${d === main ? "accent font-bold" : ""}`} />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function GameCard({ id }) {
   const { state, update } = useStore();
   const game = GAMES[id], gs = state.games[id];
-  const pool = currentPool(gs, "char");
-  const pulls = pullsFrom(pool, gs.pullCost);
-  const pending = gs.dailyTasks.filter((t) => !gs.dailies.done[t.id]);
+  const tasks = visibleTasks(gs);
+  const pending = tasks.filter((t) => !gs.dailies.done[t.id]);
   const pity = gs.pity.char || { count: 0 };
   return (
     <div className={`panel p-5 relative overflow-hidden theme-${id}`} style={{ "--accent": game.accent, "--accent2": game.accent2 }} data-testid={`dash-card-${id}`}>
@@ -29,17 +47,8 @@ function GameCard({ id }) {
           </div>
           <span className="chip">{gs.lastSync ? `Sync. ${new Date(gs.lastSync.at).toLocaleDateString("fr-FR")}` : "Jamais synchronisé"}</span>
         </div>
-        <div className="flex items-end gap-6 mt-5">
-          <div>
-            <div className="font-display text-4xl font-bold accent" data-testid={`dash-pulls-${id}`}>{fmt(pulls)}</div>
-            <div className="text-xs muted">invocations disponibles</div>
-          </div>
-          <div className="text-sm space-y-0.5 pb-1">
-            <div><span className="font-mono">{fmt(pool.currency)}</span> <span className="muted">{gs.resourceDefs[0].label.toLowerCase()}+</span></div>
-            <div><span className="font-mono">{fmt(pool.tickets)}</span> <span className="muted">tickets</span></div>
-            <div><span className="muted">Pity</span> <span className="font-mono">{pity.count}</span>{pity.guaranteed && <span className="chip chip-accent ml-2">Garanti</span>}</div>
-          </div>
-        </div>
+        <Wallet id={id} gs={gs} />
+        <div className="text-xs mt-2"><span className="muted">Pity</span> <span className="font-mono">{pity.count}</span>{pity.guaranteed && <span className="chip chip-accent ml-2">Garanti</span>}</div>
         <div className="grid grid-cols-3 gap-2 mt-5">
           {[7, 15, 30].map((d) => (
             <div key={d} className="rounded-lg p-2.5" style={{ background: "color-mix(in srgb, var(--text) 4%, transparent)" }}>
@@ -54,19 +63,21 @@ function GameCard({ id }) {
             <span className="text-[11px] muted">Reset dans {fmtCountdown(nextReset(gs.resetTime) - new Date())}</span>
           </div>
           <div className="space-y-1">
-            {gs.dailyTasks.map((t) => {
+            {tasks.map((t) => {
               const done = !!gs.dailies.done[t.id];
+              const r = dailyReward(gs, t);
               return (
                 <button key={t.id} className="flex items-center gap-2 text-sm w-full text-left hover:opacity-80" data-testid={`dash-daily-${id}-${t.id}`}
                   onClick={() => update((s) => toggleDaily(s, id, t.id, !done))}>
                   {done ? <CheckCircle2 size={15} className="accent" /> : <Circle size={15} className="muted" />}
-                  <span className={done ? "line-through muted" : ""}>{t.label}</span>
+                  <span className={`flex-1 ${done ? "line-through muted" : ""}`}>{t.label}</span>
+                  {r && <span className={`text-[11px] font-mono ${done ? "accent" : "muted"}`} data-testid={`dash-reward-${id}-${t.id}`}>+{fmt(r.amount)}</span>}
                 </button>
               );
             })}
           </div>
           {pending.length === 0 ? <div className="text-xs mt-2" style={{ color: "var(--ok)" }}>Tout est terminé pour aujourd'hui.</div>
-            : <button className="btn btn-sm btn-primary mt-3 w-full" onClick={() => update((s) => gs.dailyTasks.forEach((t) => toggleDaily(s, id, t.id, true)))} data-testid={`dash-validate-${id}`}><CheckCircle2 size={14} /> Valider les missions du jour</button>}
+            : <button className="btn btn-sm btn-primary mt-3 w-full" onClick={() => update((s) => tasks.forEach((t) => toggleDaily(s, id, t.id, true)))} data-testid={`dash-validate-${id}`}><CheckCircle2 size={14} /> Valider les missions du jour</button>}
           <div className="mt-4 pt-3 border-t flex items-center justify-between gap-2 text-xs" style={{ borderColor: "var(--line)" }} data-testid={`dash-playtime-${id}`}>
             <span className="muted">Temps de jeu total <span title="Aucune API officielle n'expose le temps de jeu : saisie manuelle (visible dans le jeu ou sur HoYoLAB).">ⓘ</span></span>
             <input className="inp !w-28 !py-1 text-xs text-right" placeholder="ex. 1 250 h" value={gs.playtime || ""} onChange={(e) => update((s) => { s.games[id].playtime = e.target.value.slice(0, 30); })} data-testid={`dash-playtime-input-${id}`} />

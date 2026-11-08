@@ -1,8 +1,23 @@
-import { NavLink } from "react-router-dom";
+import { useEffect } from "react";
+import { NavLink, useLocation } from "react-router-dom";
 import { LayoutDashboard, Settings, Sparkles } from "lucide-react";
 import { GAMES } from "@/lib/games";
 import { useStore } from "@/lib/store";
-import GameLogo from "@/components/GameLogo";
+import GameLogo, { officialIcon } from "@/components/GameLogo";
+
+// window title, favicon and (Electron) taskbar icon follow the open game
+function useGameIcon() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const id = /^\/game\/(\w+)/.exec(pathname)?.[1];
+    const game = GAMES[id];
+    document.title = game ? `${game.name} · GachaDesk` : "GachaDesk";
+    let link = document.querySelector("link[rel='icon']");
+    if (!link) { link = document.createElement("link"); link.rel = "icon"; document.head.appendChild(link); }
+    link.href = game ? officialIcon(id) : `${process.env.PUBLIC_URL}/favicon.ico`;
+    if (game) window.gachadesk?.setIcon?.(id);
+  }, [pathname]);
+}
 
 const Item = ({ to, children, testid, color }) => (
   <NavLink to={to} end data-testid={testid}
@@ -14,6 +29,7 @@ const Item = ({ to, children, testid, color }) => (
 
 export default function Layout({ children }) {
   const { state } = useStore();
+  useGameIcon();
   return (
     <div className={`grain flex h-full ${state.settings.theme === "light" ? "light" : ""}`} style={{ background: "var(--bg)", color: "var(--text)" }}>
       <aside className="w-[232px] shrink-0 border-r flex flex-col p-4 gap-1" style={{ borderColor: "var(--line)", background: "var(--bg2)" }} data-testid="sidebar">

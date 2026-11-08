@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { GAMES, GAME_IDS } from "@/lib/games";
 import { cycleKey, nextReset } from "@/lib/reset";
 import { notify } from "@/lib/notify";
-import { useStore } from "@/lib/store";
+import { useStore, visibleTasks } from "@/lib/store";
 
 function advance(at, repeat, now) {
   const d = new Date(at);
@@ -25,7 +25,7 @@ export function useReminders() {
         if (gs.dailies.cycle !== key) cycles[id] = key;
         const done = cycles[id] ? {} : gs.dailies.done;
         const mins = (nextReset(gs.resetTime, now) - now) / 60000;
-        const pending = gs.dailyTasks.filter((t) => !done[t.id]);
+        const pending = visibleTasks(gs).filter((t) => !done[t.id]);
         if (s.settings.notifications && mins <= s.settings.reminderMinutes && pending.length && gs.notified !== key) {
           notified.push([id, key]);
           msgs.push([`${GAMES[id].name} — reset dans ${Math.round(mins)} min`, `Restant : ${pending.map((t) => t.label).join(", ")}`]);

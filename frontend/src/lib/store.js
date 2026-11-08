@@ -49,6 +49,13 @@ function migrateGame(g, id) {
     for (const p of Object.values(g.pity)) if (p.count4 == null) p.count4 = 0;
   }
   g.playtime = g.playtime || "";
+  if (id && g.dailyDefaultsV !== 2) {
+    for (const d of GAMES[id].dailies) {
+      const t = g.dailyTasks.find((x) => x.id === d.id);
+      if (t) { t.income = t.income ?? d.income; t.optional = t.optional ?? d.optional; } else if (d.optional) g.dailyTasks.push({ ...d });
+    }
+    g.dailyDefaultsV = 2;
+  }
   g.banners = g.banners.map((b) => (Array.isArray(b.items) ? b : {
     ...b, status: b.status || "officiel", source: "manuel",
     items: b.featured ? [{ id: b.featured, name: b.featured, rarity: 5, kind: b.type === "weapon" || b.type === "lc" ? "weapon" : "char" }] : [],
@@ -72,11 +79,36 @@ function load() {
   }
 }
 
+// optional tasks (subscriptions) only show when their income source is enabled
+export const visibleTasks = (gs) => gs.dailyTasks.filter((t) => !t.optional || gs.income.find((i) => i.id === t.income)?.enabled);
+
+export function dailyReward(gs, t) {
+  const inc = gs.income.find((i) => i.id === t.income && i.enabled && i.period === "day");
+  if (!inc || !(inc.amount > 0)) return null;
+  const def = gs.resourceDefs.find((d) => d.kind === (inc.unit === "ticket" ? "ticket" : "currency"));
+  return def ? { key: def.key, amount: inc.amount, label: def.label } : null;
+}
+
 export function toggleDaily(s, gameId, taskId, value) {
   const g = s.games[gameId];
   const key = cycleKey(g.resetTime);
   if (g.dailies.cycle !== key) g.dailies = { cycle: key, done: {} };
+  const was = !!g.dailies.done[taskId];
   g.dailies.done[taskId] = value;
+  if (was === !!value) return;
+  const credited = (g.dailies.credited ||= {});
+  const t = g.dailyTasks.find((x) => x.id === taskId);
+  if (value) {
+    const r = t && dailyReward(g, t);
+    if (!r) return;
+    g.resources[r.key] = (g.resources[r.key] || 0) + r.amount;
+    credited[taskId] = { key: r.key, amount: r.amount };
+    g.lastSync = { method: "missions du jour", at: new Date().toISOString() };
+  } else if (credited[taskId]) {
+    const c = credited[taskId];
+    g.resources[c.key] = Math.max(0, (g.resources[c.key] || 0) - c.amount);
+    delete credited[taskId];
+  }
 }
 
 export function snapshot(gs, game) {
