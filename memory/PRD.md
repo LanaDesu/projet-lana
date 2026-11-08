@@ -17,6 +17,8 @@ App desktop Windows (React + config Electron dans /app/desktop) pour suivre ress
 
 - 2026-11 : pity distincte par bannière (Genshin perso/arme+point de destin/chroniques/permanent, HSR perso/cône/permanent, pity 4★), API officielle d'historique (lien authkey du jeu, fetch via process principal Electron), coûts HSR automatiques (StarRailRes : élévations, traces, traces mineures, crédits), validation d'objectifs accomplis, bouton « Valider les missions du jour », temps de jeu (saisie manuelle), illustrations communautaires opt-in (paimon.moe / StarRailRes).
 
+- 2026-11 : HSR passe sur samsara (benlei/samsara-web, dates officielles jusqu'aux bannières annoncées), P5X via lufel.net (calendrier EN/JP, dates calculées = ESTIMATION, portraits), bannière permanente (standard) pour les 3 jeux, section « Personnages disponibles ou à venir » dans Objectifs, portraits HSR via StarRailRes (noms EN).
+
 ## Backlog
 - P1 : EXP HSR + cônes de lumière ; P5X (aucune base fiable) ; coûts d'armes Genshin ; Capturing Radiance dans le modèle.
 - P1 : saisie manuelle des vœux P5X ; multi-comptes UIGF.

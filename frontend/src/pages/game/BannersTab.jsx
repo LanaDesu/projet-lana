@@ -27,7 +27,7 @@ export function ItemChip({ gameId, gs, item, banner }) {
   return (
     <div className={`flex items-center gap-2 pl-3 pr-1.5 py-1.5 rounded-lg border text-sm ${item.rarity === 5 ? "font-semibold" : ""}`}
       style={{ borderColor: goal ? "var(--accent)" : "var(--line)", background: item.rarity === 5 ? "color-mix(in srgb, var(--accent) 8%, transparent)" : "transparent" }} data-testid={`item-${banner?.id}-${item.id}`}>
-      <Portrait game={gameId} name={item.name} size={26} fallback={<span style={{ color: item.rarity === 5 ? "var(--accent)" : "#b9a6ff" }}>{item.rarity}★</span>} />
+      <Portrait game={gameId} name={item.name} img={item.img} size={26} fallback={<span style={{ color: item.rarity === 5 ? "var(--accent)" : "#b9a6ff" }}>{item.rarity}★</span>} />
       <span className={owned ? "opacity-60" : ""}>{item.name}</span>
       {item.kind === "weapon" && <span className="text-[10px] muted">{gameId === "hsr" ? "cône" : "arme"}</span>}
       {owned && <span className="chip chip-ok !py-0">Possédé</span>}
@@ -54,9 +54,9 @@ function BannerRow({ gameId, gs, b, open, onToggle }) {
           <div className="font-semibold truncate">{five.map((i) => i.name).join(" · ") || b.name}</div>
           <div className="text-xs muted truncate">{b.name}{b.version ? ` · v${b.version}` : ""} · {TYPE_LABELS[b.type] || b.type} · {fmtDate(b.start)} → {fmtDate(b.end)}</div>
         </div>
-        {b.dateEstimated && <span className="chip chip-bad" title="Dates dérivées de la version">ESTIMATION</span>}
+        {b.dateEstimated && b.status !== "estimation" && <span className="chip chip-bad" title="Dates calculées, non confirmées">ESTIMATION</span>}
         <span className={`chip ${STATUS[b.status]?.cls}`}>{STATUS[b.status]?.label}</span>
-        <span className={`chip ${ph === "current" ? "chip-ok" : ph === "upcoming" ? "chip-accent" : ""}`}>{ph === "current" ? `En cours · ${e} j restants` : ph === "upcoming" ? `Dans ${d} j` : ph === "past" ? "Terminée" : "Date inconnue"}</span>
+        <span className={`chip ${ph === "current" || ph === "permanent" ? "chip-ok" : ph === "upcoming" ? "chip-accent" : ""}`}>{ph === "permanent" ? "Toujours disponible" : ph === "current" ? (e != null ? `En cours · ${e} j restants` : "En cours") : ph === "upcoming" ? `Dans ${d} j` : ph === "past" ? "Terminée" : "Date inconnue"}</span>
         <ChevronDown size={16} className="muted" style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform .2s" }} />
       </button>
       {open && (
@@ -79,7 +79,7 @@ function BannerList({ gameId, gs }) {
   const [type, setType] = useState("all");
   const [pastN, setPastN] = useState(12);
   const list = allBanners(gs).filter((b) => (type === "all" || b.type === type) && (!q || b.items.some((i) => i.name.toLowerCase().includes(q.toLowerCase())) || b.name.toLowerCase().includes(q.toLowerCase())));
-  const groups = [["current", "Bannières actuelles"], ["upcoming", "Prochaines bannières annoncées"], ["unknown", "Dates inconnues"], ["past", "Anciennes bannières"]];
+  const groups = [["current", "Bannières actuelles"], ["upcoming", "Prochaines bannières annoncées"], ["unknown", "Dates inconnues"], ["permanent", "Bannière permanente (standard)"], ["past", "Anciennes bannières"]];
   const types = [...new Set(allBanners(gs).map((b) => b.type))];
   return (
     <div className="space-y-5">

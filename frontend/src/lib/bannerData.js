@@ -6,6 +6,33 @@ const titleCase = (id) => id.split(/[_-]/).map((w, i) => (i && SMALL.has(w) ? w 
 const iso = (s) => (s ? s.replace(" ", "T") : "");
 const addDays = (d, n) => { const x = parseDate(d); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
 
+// Minimal parser for samsara-web YAML (lists of {name, versions[], dates[{start,end}]})
+export function parseSamsaraYaml(text) {
+  const out = {};
+  let key = null, cur = null, sec = null, date = null;
+  for (const raw of text.split(/\r?\n/)) {
+    if (!raw.trim()) continue;
+    const v = (s) => s.replace(/^['"]|['"]$/g, "");
+    let m;
+    if ((m = /^(\w+):\s*$/.exec(raw))) { key = m[1]; out[key] = []; continue; }
+    if ((m = /^ {2}- name:\s*(.+)$/.exec(raw))) { cur = { name: v(m[1].trim()), versions: [], dates: [] }; out[key].push(cur); continue; }
+    if ((m = /^ {4}(versions|dates):/.exec(raw))) { sec = m[1]; continue; }
+    if (sec === "versions" && (m = /^ {6}- (.+)$/.exec(raw))) { cur.versions.push(v(m[1].trim())); continue; }
+    if (sec === "dates" && (m = /^ {6}- start:\s*(.*)$/.exec(raw))) { date = { start: v(m[1].trim()), end: "" }; cur.dates.push(date); continue; }
+    if (sec === "dates" && (m = /^ {8}end:\s*(.*)$/.exec(raw))) { date.end = v(m[1].trim()); continue; }
+  }
+  return out;
+}
+
+export const STANDARD = {
+  genshin: { start: "2020-09-28", items: ["Diluc", "Jean", "Keqing", "Mona", "Qiqi", "Tighnari", "Dehya", "Yumemizuki Mizuki"] },
+  hsr: { start: "2023-04-26", items: ["Bailu", "Bronya", "Clara", "Gepard", "Himeko", "Welt", "Yanqing"] },
+};
+const standardBanner = (game, items, start, source) => ({
+  id: `${game}-standard`, name: "Bannière permanente", type: "standard", start, end: "", status: "officiel", dateEstimated: false, source, permanent: true,
+  items: items.map((n) => ({ id: n.toLowerCase().replace(/\W+/g, "_"), name: n, rarity: 5, kind: "char" })),
+});
+
 // HSR official version release dates (used only to derive ESTIMATED phase dates)
 const HSR_VERSIONS = {
   "1.0": "2023-04-26", "1.1": "2023-06-07", "1.2": "2023-07-19", "1.3": "2023-08-30", "1.4": "2023-10-11", "1.5": "2023-11-15", "1.6": "2023-12-27",
@@ -31,17 +58,38 @@ export const SOURCES = {
           });
         }
       }
+      out.push(standardBanner("genshin", STANDARD.genshin.items, STANDARD.genshin.start, "paimon.moe"));
       return out;
     },
   },
   hsr: {
-    label: "hsr-banner-history (communautaire, GitHub Colibri-Vert) — dates de phase estimées d'après la version",
-    urls: {
-      banners: "https://raw.githubusercontent.com/Colibri-Vert/hsr-banner-history/main/src/lib/banners.ts",
-      characters: "https://raw.githubusercontent.com/Colibri-Vert/hsr-banner-history/main/src/lib/characters.ts",
-      lightCones: "https://raw.githubusercontent.com/Colibri-Vert/hsr-banner-history/main/src/lib/light-cones.ts",
-    },
+    label: "samsara (communautaire, GitHub benlei/samsara-web) — dates officielles des phases",
+    urls: { banners: "https://raw.githubusercontent.com/benlei/samsara-web/main/public/data/hsr-banners.yaml" },
     async load(fetchText) {
+      const y = parseSamsaraYaml(await fetchText(this.urls.banners));
+      const map = new Map();
+      for (const [group, type, rarity] of [["fiveStarCharacters", "char", 5], ["fourStarCharacters", "char", 4], ["fiveStarWeapons", "lc", 5], ["fourStarWeapons", "lc", 4]]) {
+        for (const it of y[group] || []) {
+          it.dates.forEach((d, k) => {
+            if (!d.start) return;
+            const id = `hsr2-${type}-${d.start}`;
+            if (!map.has(id)) {
+              const ver = it.versions[k] || "";
+              const [a, b, ph] = ver.split(".");
+              map.set(id, { id, name: ver ? `Version ${a}.${b} · phase ${ph || 1}` : "Bannière", type, version: ver ? `${a}.${b}` : "", phase: Number(ph || 1) - 1, start: d.start, end: d.end || "", status: "officiel", dateEstimated: false, source: "samsara", items: [] });
+            }
+            const bn = map.get(id);
+            if (d.end && !bn.end) bn.end = d.end;
+            if (!bn.items.some((x) => x.name === it.name)) bn.items.push({ id: it.name.toLowerCase().replace(/\W+/g, "_"), name: it.name, rarity, kind: type === "lc" ? "weapon" : "char" });
+          });
+        }
+      }
+      const out = [...map.values()].map((b) => ({ ...b, items: b.items.sort((x, z) => z.rarity - x.rarity) })).sort((a, b) => a.start.localeCompare(b.start));
+      out.forEach((b) => { if (!b.end) { const nx = out.find((x) => x.type === b.type && x.start > b.start); if (nx) b.end = addDays(nx.start, -1); } });
+      out.push(standardBanner("hsr", STANDARD.hsr.items, STANDARD.hsr.start, "samsara"));
+      return out;
+    },
+    async loadOld(fetchText) {
       const [b, c, l] = await Promise.all([fetchText(this.urls.banners), fetchText(this.urls.characters), fetchText(this.urls.lightCones)]);
       const raw = extractLiteral(b, "let banners");
       const names = Object.fromEntries([...extractLiteral(c, "let characters"), ...extractLiteral(l, "let lightCones")].map((x) => [x.id, x]));
@@ -64,10 +112,41 @@ export const SOURCES = {
   },
 };
 
+SOURCES.p5x = {
+  label: "lufel.net (communautaire, calendrier EN/JP) — dates calculées marquées ESTIMATION",
+  urls: { schedule: "https://lufel.net/apps/schedule/data.js", chars: "https://lufel.net/data/character_info.js" },
+  async load(fetchText) {
+    const [sch, ci] = await Promise.all([fetchText(this.urls.schedule), fetchText(this.urls.chars)]);
+    const data = extractLiteral(sch, "ReleaseScheduleData");
+    const chars = extractLiteral(ci, "Object.assign(window.characterData,", true);
+    const img = (kr) => `https://lufel.net/assets/img/character-half/${encodeURIComponent(kr)}.webp`;
+    const item = (kr) => ({ id: kr, name: chars[kr]?.name_en || kr, rarity: chars[kr]?.rarity || 5, kind: "char", img: img(kr) });
+    const rules = data.intervalRules || { beforeV4: 14, afterV4: 21 };
+    const out = [];
+    let prev = null;
+    for (const r of [...(data.manualReleases || []), ...(data.autoGenerateCharacters || [])]) {
+      const list = (r.characters || []).filter(Boolean);
+      if (!list.length) { if (r.date) prev = { start: r.date, days: r.days }; continue; }
+      const launch = r.version === "0.0";
+      if (r.schedulePending) { out.push({ id: `p5x-pending-${list.join("+")}`, name: "Date non annoncée", type: "char", start: "", end: "", status: "leak", dateEstimated: true, source: "lufel.net", items: list.map(item) }); continue; }
+      let start = r.date, est = false;
+      if (!start && prev) { const gap = prev.days || (parseFloat(r.version) >= 4 ? rules.afterV4 : rules.beforeV4); start = addDays(prev.start, gap); est = true; }
+      if (!start) continue;
+      if (launch) { out.push({ ...standardBanner("p5x", [], start, "lufel.net"), items: list.filter((k) => chars[k]?.rarity === 5 || !chars[k]).map(item) }); continue; }
+      out.push({ id: `p5x-${r.version}-${list.join("+")}`, name: `Version ${r.version}`, type: "char", version: r.version, start, end: "", status: est ? "estimation" : "officiel", dateEstimated: est, source: "lufel.net", items: list.map(item) });
+      prev = { start, days: r.days };
+    }
+    const dated = out.filter((b) => b.start && !b.permanent).sort((a, b) => a.start.localeCompare(b.start));
+    dated.forEach((b, k) => { if (!b.end && dated[k + 1]) b.end = addDays(dated[k + 1].start, -1); });
+    return out;
+  },
+};
+
 export async function fetchBannerDb(gameId) {
   const src = SOURCES[gameId];
   if (!src) throw new Error("Aucune source de données compatible pour ce jeu");
   const fetchText = async (u) => {
+    if (window.gachadesk?.fetchText) return window.gachadesk.fetchText(u);
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), 15000);
     try {
@@ -84,7 +163,8 @@ export async function fetchBannerDb(gameId) {
 
 // merge keeps every previously known banner (history is never deleted)
 export function mergeDb(prev, next) {
-  const map = new Map((prev?.banners || []).map((b) => [b.id, b]));
+  const srcs = new Set(next.banners.map((b) => b.source));
+  const map = new Map((prev?.banners || []).filter((b) => srcs.has(b.source)).map((b) => [b.id, b]));
   for (const b of next.banners) map.set(b.id, b);
   return { ...next, banners: [...map.values()] };
 }
@@ -96,10 +176,12 @@ export const STATUS = {
 };
 
 export function allBanners(gs) {
+  if (gs.bannerDb?.banners?.[0]?.source === "lufel.net") registerP5x(gs.bannerDb.banners);
   return [...(gs.bannerDb?.banners || []), ...gs.banners].sort((a, b) => (a.start || "9999").localeCompare(b.start || "9999"));
 }
 
 export function phaseOf(b) {
+  if (b.permanent) return "permanent";
   const s = daysUntil(b.start), e = daysUntil(b.end);
   if (s == null) return "unknown";
   if (s > 0) return "upcoming";
@@ -144,3 +226,7 @@ export function itemCatalog(gs) {
 export function bannerDateLabel(b) {
   return b.dateEstimated || b.status === "estimation" ? "ESTIMATION" : null;
 }
+
+let P5X_NAMES = {};
+export function registerP5x(banners) { for (const b of banners || []) for (const i of b.items) if (i.img) P5X_NAMES[i.name.toLowerCase()] = i.id; }
+export const p5xKr = (name) => P5X_NAMES[(name || "").toLowerCase()] || null;

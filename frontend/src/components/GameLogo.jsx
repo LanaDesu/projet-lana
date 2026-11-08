@@ -3,6 +3,7 @@ import { useStore } from "@/lib/store";
 import { useState } from "react";
 import { useMedia, mediaKey } from "@/lib/media";
 import { hsrCharByName, HSR_RES } from "@/lib/hsrPack";
+import { p5xKr } from "@/lib/bannerData";
 
 // Shows the official logo imported by the user; otherwise a plain text badge (no imitation logo).
 export default function GameLogo({ id, size = 28 }) {
@@ -31,14 +32,15 @@ export function GameBackground({ id, opacity }) {
 export function remoteArt(game, name, kind = "characters") {
   if (game === "genshin") return `https://paimon.moe/images/${kind}/${(name || "").toLowerCase().replace(/'/g, "").replace(/\W+/g, "_")}.png`;
   if (game === "hsr") { const c = hsrCharByName(name); return c?.icon ? `${HSR_RES}/${c.icon}` : null; }
+  if (game === "p5x") { const kr = p5xKr(name); return kr ? `https://lufel.net/assets/img/character-half/${encodeURIComponent(kr)}.webp` : null; }
   return null;
 }
 
-export function Portrait({ game, name, size = 44, fallback }) {
+export function Portrait({ game, name, size = 44, fallback, img }) {
   const { state } = useStore();
   const local = useMedia(mediaKey(game, "char", name));
   const [step, setStep] = useState(0);
-  const remote = state.settings.communityArt ? [remoteArt(game, name), game === "genshin" ? remoteArt(game, name, "weapons") : null].filter(Boolean) : [];
+  const remote = state.settings.communityArt ? [img, remoteArt(game, name), game === "genshin" ? remoteArt(game, name, "weapons") : null].filter(Boolean) : [];
   const url = local || remote[step];
   if (!url) return fallback;
   return <img src={url} alt={name} loading="lazy" onError={() => setStep((s) => s + 1)} className="rounded-xl object-cover shrink-0" style={{ width: size, height: size, border: "1px solid color-mix(in srgb, var(--accent) 40%, transparent)", background: "color-mix(in srgb, var(--accent) 10%, transparent)" }} />;

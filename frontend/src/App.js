@@ -16,7 +16,7 @@ function useAutoBannerUpdate() {
   useEffect(() => {
     for (const id of Object.keys(SOURCES)) {
       const db = state.games[id].bannerDb;
-      if (db && Date.now() - new Date(db.updatedAt) < 3 * 86400000) continue;
+      if (db && db.source === SOURCES[id].label && Date.now() - new Date(db.updatedAt) < 3 * 86400000) continue;
       fetchBannerDb(id).then((next) => update((s) => { s.games[id].bannerDb = mergeDb(s.games[id].bannerDb, next); })).catch(() => {});
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

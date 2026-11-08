@@ -17,7 +17,7 @@ export function CalendarView({ gs }) {
   const first = new Date(m.y, m.mo, 1);
   const offset = (first.getDay() + 6) % 7;
   const nDays = new Date(m.y, m.mo + 1, 0).getDate();
-  const banners = allBanners(gs).filter((b) => b.start);
+  const banners = allBanners(gs).filter((b) => b.start && !b.permanent);
   const active = (day) => banners.filter((b) => dayStart(b.start) <= day && (!b.end || dayStart(b.end) >= day));
   const move = (k) => setM(({ y, mo }) => { const d = new Date(y, mo + k, 1); return { y: d.getFullYear(), mo: d.getMonth() }; });
   const cells = [...Array(offset).fill(null), ...Array.from({ length: nDays }, (_, i) => new Date(m.y, m.mo, i + 1))];
@@ -62,7 +62,7 @@ export function CalendarView({ gs }) {
 }
 
 export function Timeline({ gs }) {
-  const list = allBanners(gs).filter((b) => b.start).reverse();
+  const list = allBanners(gs).filter((b) => b.start && !b.permanent).reverse();
   const [n, setN] = useState(30);
   if (!list.length) return <Empty>Aucune bannière datée. Mettez à jour les données ou ajoutez-en manuellement.</Empty>;
   return (

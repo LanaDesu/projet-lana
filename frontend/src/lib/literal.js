@@ -1,8 +1,9 @@
 // Safe parser for JS/TS object literals (no eval): converts to JSON then JSON.parse.
-export function extractLiteral(text, varName) {
+export function extractLiteral(text, varName, direct = false) {
   const at = text.indexOf(varName);
   if (at < 0) throw new Error(`Variable ${varName} introuvable`);
-  const m = /=\s*([[{])/.exec(text.slice(at));
+  const m = (direct ? /([[{])/ : /=\s*([[{])/).exec(text.slice(at + (direct ? varName.length : 0)));
+  if (m && direct) m.index += varName.length;
   if (!m) throw new Error("Littéral introuvable");
   let i = at + m.index + m[0].length - 1;
   let out = "", depth = 0;

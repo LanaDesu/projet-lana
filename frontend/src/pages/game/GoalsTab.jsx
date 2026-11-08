@@ -7,6 +7,7 @@ import { goalCalc } from "@/lib/goals";
 import { allBanners, phaseOf, itemCatalog } from "@/lib/bannerData";
 import { addGoalFromItem, removeGoal, setOwned, findGoal, completeGoal, PRIORITIES, prio } from "@/lib/goalOps";
 import { simulateSequence } from "@/lib/simulate";
+import { ItemChip } from "@/pages/game/BannersTab";
 import { fmtDate } from "@/lib/forecast";
 import { Section, Field, NumInput, Gauge, Bar, Empty, pct, fmt } from "@/components/kit";
 
@@ -147,6 +148,22 @@ function Simulation({ gameId, game, gs, goals }) {
   );
 }
 
+function Upcoming({ gameId, gs }) {
+  const seen = new Set();
+  const rows = allBanners(gs).filter((b) => ["current", "upcoming", "unknown", "permanent"].includes(phaseOf(b)))
+    .flatMap((b) => b.items.filter((i) => i.rarity === 5).map((i) => ({ i, b }))).filter(({ i }) => !seen.has(i.name) && seen.add(i.name));
+  if (!rows.length) return null;
+  const label = (b) => (phaseOf(b) === "permanent" ? "Permanent" : phaseOf(b) === "current" ? "En cours" : b.start ? `${fmtDate(b.start)}${b.dateEstimated || b.status === "estimation" ? " · ESTIMATION" : ""}` : "Date inconnue");
+  return (
+    <Section title="Personnages et objets disponibles ou à venir" testid="goals-upcoming">
+      <p className="text-xs muted mb-3">Bannières en cours, annoncées et permanente : cliquez sur + pour suivre un personnage, ✓ s'il est déjà possédé.</p>
+      <div className="flex flex-wrap gap-2">{rows.map(({ i, b }) => (
+        <div key={i.name} className="flex flex-col gap-1"><ItemChip gameId={gameId} gs={gs} item={i} banner={b} /><span className="text-[10px] muted pl-1">{label(b)}</span></div>
+      ))}</div>
+    </Section>
+  );
+}
+
 export default function GoalsTab(props) {
   const { gs } = props;
   const { update } = useStore();
@@ -154,6 +171,7 @@ export default function GoalsTab(props) {
   const goals = gs.goals.filter((g) => !g.done).sort((a, b) => prio(a.priority).rank - prio(b.priority).rank || (a.owned - b.owned));
   return (
     <div className="space-y-5">
+      <Upcoming {...props} />
       <Section title="Mes objectifs" testid="goals-section">
         <AddGoal {...props} />
         <div className="space-y-3 mt-4">

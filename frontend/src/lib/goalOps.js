@@ -12,6 +12,7 @@ export const prio = (id) => PRIORITIES.find((p) => p.id === id) || PRIORITIES[1]
 
 export function bannerKeyFor(gameId, type, kind) {
   if (type === "chronicled" && gameId === "genshin") return "chronicled";
+  if (type === "standard") return "standard";
   if (type === "weapon" || type === "lc" || kind === "weapon") return gameId === "hsr" ? "lc" : "weapon";
   return "char";
 }

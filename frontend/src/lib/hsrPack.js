@@ -16,9 +16,10 @@ async function fetchJson(path) {
 }
 
 export async function buildHsrPack() {
-  const [chars, promos, trees, items] = await Promise.all(["characters", "character_promotions", "character_skill_trees", "items"].map((f) => fetchJson(`index_new/fr/${f}.json`)));
+  const [chars, promos, trees, items, en] = await Promise.all([...["characters", "character_promotions", "character_skill_trees", "items"].map((f) => fetchJson(`index_new/fr/${f}.json`)), fetchJson("index_new/en/characters.json")]);
   const used = new Set();
-  const out = { updatedAt: new Date().toISOString(), source: "Mar-7th/StarRailRes (données du jeu, FR)", chars: {}, items: {} };
+  const enNames = Object.fromEntries(Object.values(en).map((c) => [c.name.replace("{NICKNAME}", "Trailblazer").toLowerCase().replace(/\W/g, ""), c.id]));
+  const out = { enNames, updatedAt: new Date().toISOString(), source: "Mar-7th/StarRailRes (données du jeu, FR)", chars: {}, items: {} };
   for (const c of Object.values(chars)) {
     if (!promos[c.id]) continue;
     const ts = (c.skill_trees || []).map((id) => trees[id]).filter(Boolean).map((t) => ({
@@ -36,11 +37,11 @@ export async function buildHsrPack() {
 
 export async function loadHsrPack(force = false) {
   if (!force) {
-    const cached = await getData("hsr-pack-v2").catch(() => null);
+    const cached = await getData("hsr-pack-v3").catch(() => null);
     if (cached) { PACK = cached; subs.forEach((f) => f()); if (Date.now() - new Date(cached.updatedAt) < 7 * 86400000) return PACK; }
   }
   const fresh = await buildHsrPack();
-  await putData("hsr-pack-v2", fresh);
+  await putData("hsr-pack-v3", fresh);
   PACK = fresh;
   subs.forEach((f) => f());
   return PACK;
@@ -52,7 +53,11 @@ export function useHsrPack() {
   return PACK;
 }
 
-export const hsrCharByName = (name) => PACK && Object.values(PACK.chars).find((c) => c.name.toLowerCase().replace(/\W/g, "") === (name || "").toLowerCase().replace(/\W/g, ""));
+export const hsrCharByName = (name) => {
+  if (!PACK) return null;
+  const n = (name || "").toLowerCase().replace(/\W/g, "");
+  return Object.values(PACK.chars).find((c) => c.name.toLowerCase().replace(/\W/g, "") === n) || PACK.chars[PACK.enNames?.[n]] || null;
+};
 
 // requirements: promotions cur->tgt (0..6), main skills (trees with max>1) cur->tgt, minor traces (max==1) if wanted
 export function hsrRequirements(c, cur, tgt) {
