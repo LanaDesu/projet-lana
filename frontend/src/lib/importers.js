@@ -54,7 +54,7 @@ export function parseWishFile(json, gameId) {
   const list = extractList(json, gameId);
   if (!list.length) throw new Error("Aucun historique trouvé dans le fichier");
   const typeOf = (code) => Object.keys(types).find((k) => types[k].includes(String(code)));
-  const out = list.filter((x) => x.id && typeOf(x.gacha_type)).map((x) => ({
+  const out = list.filter((x) => x.id && typeOf(x.gacha_type) && [3, 4, 5].includes(Number(x.rank_type)) && typeof x.name === "string").map((x) => ({
     id: String(x.id), name: x.name, rank: Number(x.rank_type), kind: /arme|weapon|cône|light cone/i.test(x.item_type || "") ? "weapon" : "char",
     type: typeOf(x.gacha_type), code: String(x.gacha_type), time: x.time,
   }));

@@ -10,5 +10,6 @@ export async function getText(url) {
   try { json = JSON.parse(text); } catch { /* not JSON */ }
   if (typeof json?.detail === "string") throw new Error(json.detail);
   if (!r.ok && !json) throw new Error(`Service distant indisponible (${r.status}), réessayez plus tard`);
+  if (!r.ok && json && json.retcode == null && json.data == null && !json.msg && !json.message) throw new Error(`Service distant indisponible (${r.status}), réessayez plus tard`);
   return text;
 }

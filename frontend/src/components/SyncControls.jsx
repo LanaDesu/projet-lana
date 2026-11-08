@@ -25,7 +25,11 @@ export function SyncButton({ id }) {
   const a = state.games[id].autoSync;
   const run = async () => {
     setBusy(true);
-    try { const r = await syncOne(id, state, update); toast.success(`${GAMES[id].name} synchronisé`, { description: `${r.added} nouveau(x) vœu(x) · pity à jour` }); }
+    try {
+      const r = await syncOne(id, state, update);
+      toast.success(`${GAMES[id].name} synchronisé`, { description: `${r.added} nouveau(x) vœu(x) · pity à jour` });
+      if (r.bannersOk === false) toast.error(`${GAMES[id].name} : bannières non mises à jour`, { description: "Source indisponible, données précédentes conservées." });
+    }
     catch (e) { if (e.needsLink) setAsk(true); else toast.error(`${GAMES[id].name} : synchronisation impossible`, { description: e.message }); }
     setBusy(false);
   };

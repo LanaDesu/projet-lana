@@ -52,6 +52,8 @@ export async function syncGame(gameId, getState, update, link, onProgress) {
     throw new Error(`Ce lien appartient à l'UID ${parsed.account.uid}, différent du compte suivi (${known.account.uid}). Changez d'abord l'UID (crayon à côté du pseudo) pour repartir sur ce compte.`);
   let res = { added: 0, total: getState().games[gameId].wishes?.length || 0 };
   update((s) => {
+    const cur = s.games[gameId].account?.uid;
+    if (parsed.account?.uid && cur && cur !== parsed.account.uid && s.games[gameId].wishes?.length) return; // account switched meanwhile
     if (parsed.length) res = applyWishes(s, gameId, parsed, method);
     else s.games[gameId].lastSync = { method: `${method} (historique vide)`, at: new Date().toISOString() };
     s.games[gameId].historyLink = url;
@@ -113,7 +115,7 @@ export function useAutoSync() {
     };
     const t0 = setTimeout(daily, 3000);
     const t = setInterval(daily, 3600000);
-    const off = window.gachadesk?.onGameClosed?.((id) => { if (ref.current.settings.autoSync !== false && GAMES[id]) setTimeout(() => sync(id, true), 5000); });
+    const off = window.gachadesk?.onGameClosed?.((id) => { if (ref.current.settings.autoSync !== false && GAMES[id]) setTimeout(() => { if (ref.current.settings.autoSync !== false) sync(id, true); }, 5000); });
     return () => { clearTimeout(t0); clearInterval(t); off?.(); };
   }, [update]);
 }

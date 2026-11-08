@@ -14,5 +14,5 @@ export async function fetchProfile(gameId, uid) {
   const j = JSON.parse(await getText(URLS[gameId](uid)));
   const p = gameId === "genshin" ? j.playerInfo : j.detailInfo;
   if (!p || (!p.nickname && !p.level)) throw new Error("Profil introuvable (UID inexistant ou profil privé)");
-  return { uid: String(uid), nickname: p.nickname || "", level: p.level || null, worldLevel: p.worldLevel ?? null, source: "Enka.Network", at: new Date().toISOString() };
+  return { uid: String(uid), ...(p.nickname ? { nickname: p.nickname } : {}), ...(p.level ? { level: p.level } : {}), ...(p.worldLevel != null ? { worldLevel: p.worldLevel } : {}), source: "Enka.Network", at: new Date().toISOString() };
 }

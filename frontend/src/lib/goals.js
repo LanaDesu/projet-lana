@@ -52,9 +52,11 @@ export function goalCalc(gameId, gs, goal) {
       }))
     : null;
   const currency = gs.resourceDefs.find((d) => d.kind === "currency")?.label || "monnaie";
+  const pool = currentPool(gs, rules.key);
+  const wallet = pool.currency + pool.tickets * gs.pullCost;
   return {
     rules, stats, available, banner, date, dateKind, hist, days, atDate, currency,
-    cost: { avg: Math.round(stats.expectedRaw * gs.pullCost), worst: stats.worst == null ? null : stats.worst * gs.pullCost, missingAvg: Math.max(0, Math.round((stats.expectedRaw - available) * gs.pullCost)), missingWorst: stats.worst == null ? null : Math.max(0, stats.worst - available) * gs.pullCost },
+    cost: { avg: Math.round(stats.expectedRaw * gs.pullCost), worst: stats.worst == null ? null : stats.worst * gs.pullCost, missingAvg: Math.max(0, Math.round(stats.expectedRaw * gs.pullCost - wallet)), missingWorst: stats.worst == null ? null : Math.max(0, stats.worst * gs.pullCost - wallet) },
     remaining: Math.max(0, stats.expected - available),
     remainingWorst: stats.worst == null ? null : Math.max(0, stats.worst - available),
     probNow: probWithin(stats.cdf, available),

@@ -143,6 +143,8 @@ function SyncPanel({ gameId, gs }) {
     if (!f) return;
     try {
       const parsed = parseWishFile(await readJSONFile(f), gameId);
+      const acc = gs.account?.uid;
+      if (parsed.account?.uid && acc && parsed.account.uid !== acc && gs.wishes?.length) throw new Error(`Ce fichier appartient à l'UID ${parsed.account.uid}, différent du compte suivi (${acc}). Changez d'abord l'UID (crayon à côté du pseudo).`);
       update((s) => { applyWishes(s, gameId, parsed, "import de fichier"); });
       toast.success("Historique importé", { description: "Pity mise à jour pour les bannières présentes dans le fichier. Historique conservé (fusion sans doublons)." });
     } catch (err) { toast.error(err.message); }

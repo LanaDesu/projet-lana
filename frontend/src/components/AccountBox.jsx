@@ -18,7 +18,10 @@ function Editor({ gameId, acc, onDone }) {
     if (switching && !window.confirm(`Changer de compte (UID ${acc.uid} → ${uid}) ? L'historique de vœux de l'ancien compte (${g.wishes.length} vœux) sera retiré pour ne pas mélanger les pity. Exportez une sauvegarde avant si besoin.`)) return;
     update((s) => {
       const d = s.games[gameId];
-      if (switching) { d.wishes = []; d.historyLink = ""; }
+      if (switching) {
+        d.wishes = []; d.historyLink = ""; d.autoSync = null;
+        for (const k of Object.keys(d.pity)) d.pity[k] = { ...d.pity[k], count: 0, count4: 0, guaranteed: false };
+      }
       d.account = { ...(switching ? {} : d.account || {}), nickname: f.nickname.trim().slice(0, 40), uid, level: lv, source: "saisie manuelle" };
     });
     onDone();
