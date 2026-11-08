@@ -53,7 +53,7 @@ export async function syncGame(gameId, getState, update, link, onProgress) {
   let res = { added: 0, total: getState().games[gameId].wishes?.length || 0 };
   update((s) => {
     const cur = s.games[gameId].account?.uid;
-    if (parsed.account?.uid && cur && cur !== parsed.account.uid && s.games[gameId].wishes?.length) return; // account switched meanwhile
+    if (cur !== known.account?.uid) return; // account switched meanwhile: drop this result
     if (parsed.length) res = applyWishes(s, gameId, parsed, method);
     else s.games[gameId].lastSync = { method: `${method} (historique vide)`, at: new Date().toISOString() };
     s.games[gameId].historyLink = url;

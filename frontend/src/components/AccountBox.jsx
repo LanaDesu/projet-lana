@@ -14,8 +14,8 @@ function Editor({ gameId, acc, onDone }) {
     const lv = f.level === "" ? null : Number(f.level);
     if (lv != null && !(lv >= 1 && lv <= 999)) return toast.error("Niveau invalide");
     const g = state.games[gameId];
-    const switching = uid && acc.uid && uid !== acc.uid && g.wishes?.length;
-    if (switching && !window.confirm(`Changer de compte (UID ${acc.uid} → ${uid}) ? L'historique de vœux de l'ancien compte (${g.wishes.length} vœux) sera retiré pour ne pas mélanger les pity. Exportez une sauvegarde avant si besoin.`)) return;
+    const switching = uid && acc.uid && uid !== acc.uid;
+    if (switching && !window.confirm(`Changer de compte (UID ${acc.uid} → ${uid}) ? L'historique (${g.wishes?.length || 0} vœux) et les compteurs de pity de l'ancien compte seront remis à zéro pour ne pas les mélanger. Exportez une sauvegarde avant si besoin.`)) return;
     update((s) => {
       const d = s.games[gameId];
       if (switching) {

@@ -3,7 +3,7 @@ export async function getText(url) {
   if (window.gachadesk?.fetchText) return window.gachadesk.fetchText(url);
   let r;
   try {
-    r = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/relay`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) });
+    r = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/relay`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }), signal: AbortSignal.timeout(45000) });
   } catch { throw new Error("Serveur de synchronisation injoignable : vérifiez votre connexion."); }
   const text = await r.text();
   let json = null;

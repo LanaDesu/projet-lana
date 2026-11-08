@@ -48,7 +48,7 @@ export function LinkDialog({ id, open, onOpenChange }) {
   const { state } = useStore();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg" data-testid={`link-dialog-${id}`}>
+      <DialogContent className="max-w-lg border" style={{ background: "var(--bg)", borderColor: "var(--line)", color: "var(--text)" }} data-testid={`link-dialog-${id}`}>
         <DialogHeader><DialogTitle>{GAMES[id].name} : lien d'historique</DialogTitle></DialogHeader>
         <p className="text-xs muted">À faire une seule fois par jour au plus : le lien reste valable ~24 h et est réutilisé par la synchro automatique.</p>
         <AutoSync gameId={id} gs={state.games[id]} onDone={() => onOpenChange(false)} />
