@@ -1,5 +1,6 @@
 import { Trash2 } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { setOwned } from "@/lib/goalOps";
 import { planItems, planProgress } from "@/lib/planner";
 import { LEVELS } from "@/data/genshin";
 import { Section, Avatar, Gauge, Field, NumInput } from "@/components/kit";
@@ -60,12 +61,12 @@ export default function PlanDetail({ gameId, game, gs, plan }) {
               {char?.book && <span className="chip">Livres : {char.book}</span>}
             </div>
             <div className="flex items-center gap-4 mt-3 text-sm">
-              <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={plan.owned} onChange={(e) => set((p) => { p.owned = e.target.checked; })} data-testid="plan-owned-toggle" /> Je possède ce personnage</label>
+              <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={plan.owned} onChange={(e) => { const v = e.target.checked; if (char?.name) update((s) => setOwned(s, gameId, char.name, v)); set((p) => { p.owned = v; }); }} data-testid="plan-owned-toggle" /> Je possède ce personnage</label>
               <span className="text-[11px] muted">Données {meta.version} · {meta.updated}</span>
             </div>
           </div>
           <Gauge value={prog} size={96} sub="progression" testid="plan-progress-gauge" />
-          <button className="btn btn-ghost btn-sm btn-danger" data-testid="delete-plan-btn" onClick={() => update((s) => { s.games[gameId].plans = s.games[gameId].plans.filter((p) => p.id !== plan.id); })}><Trash2 size={14} /></button>
+          <button className="btn btn-ghost btn-sm btn-danger" data-testid="delete-plan-btn" onClick={() => update((s) => { const g = s.games[gameId]; g.plans = g.plans.filter((p) => p.id !== plan.id); g.goals.forEach((x) => { if (x.planId === plan.id) x.planId = ""; }); })}><Trash2 size={14} /></button>
         </div>
       </div>
       <div className="grid grid-cols-1 2xl:grid-cols-2 gap-5">

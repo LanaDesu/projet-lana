@@ -8,9 +8,9 @@ function perBanner(gs, wishes) {
   const banners = allBanners(gs).filter((b) => b.start && b.end);
   const rows = new Map();
   for (const w of wishes) {
-    if (!w.time) continue;
-    const t = parseDate(w.time.replace(" ", "T"));
-    const b = banners.find((x) => (x.type === w.type || (x.type === "lc" && w.type === "lc")) && parseDate(x.start) <= t && parseDate(x.end) >= t);
+    const t = w.time ? parseDate(w.time.replace(" ", "T")) : null;
+    const cands = t ? banners.filter((x) => x.type === w.type && parseDate(x.start) <= t && parseDate(x.end) >= t) : [];
+    const b = cands.length > 1 && w.code === "400" ? cands[1] : cands[0];
     const key = b ? b.id : `${w.type}-inconnu`;
     if (!rows.has(key)) rows.set(key, { b, type: w.type, n: 0, five: [], four: 0 });
     const r = rows.get(key);
@@ -24,10 +24,12 @@ function perBanner(gs, wishes) {
 export default function WishHistory({ gameId, gs }) {
   const wishes = gs.wishes || [];
   const [type, setType] = useState("all");
+  const [shown, setShown] = useState(40);
   if (!wishes.length) return <Empty testid="wishes-empty">Aucun vœu enregistré. Importez votre historique (UIGF / SRGF) depuis l'onglet Ressources › Synchronisation. {gameId === "p5x" && "Aucun format compatible connu pour P5X."}</Empty>;
   const stats = wishStats(wishes, gameId);
   const rows = perBanner(gs, wishes).filter((r) => type === "all" || r.type === type);
-  const recent = [...wishes].reverse().filter((w) => type === "all" || w.type === type).slice(0, 40);
+  const recentAll = [...wishes].reverse().filter((w) => type === "all" || w.type === type);
+  const recent = recentAll.slice(0, shown);
   return (
     <div className="space-y-5" data-testid="wish-history">
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
@@ -66,6 +68,7 @@ export default function WishHistory({ gameId, gs }) {
             </div>
           ))}
         </div>
+        {recentAll.length > shown && <button className="btn btn-sm mt-3" onClick={() => setShown(shown + 200)} data-testid="more-wishes-btn">Afficher plus ({recentAll.length - shown})</button>}
       </Section>
     </div>
   );

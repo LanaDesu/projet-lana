@@ -13,6 +13,7 @@ const dayStart = (d) => { const x = parseDate(d); x.setHours(0, 0, 0, 0); return
 export function CalendarView({ gs }) {
   const now = new Date();
   const [m, setM] = useState({ y: now.getFullYear(), mo: now.getMonth() });
+  const [sel, setSel] = useState(null);
   const first = new Date(m.y, m.mo, 1);
   const offset = (first.getDay() + 6) % 7;
   const nDays = new Date(m.y, m.mo + 1, 0).getDate();
@@ -30,7 +31,7 @@ export function CalendarView({ gs }) {
           const list = active(day);
           const today = day.toDateString() === now.toDateString();
           return (
-            <div key={k} className="min-h-[92px] rounded-lg p-1.5 text-[11px]" style={{ background: "color-mix(in srgb, var(--text) 3%, transparent)", outline: today ? "1px solid var(--accent)" : "none" }} data-testid={today ? "cal-today" : undefined}>
+            <div key={k} onClick={() => setSel(day)} className="min-h-[92px] rounded-lg p-1.5 text-[11px] cursor-pointer hover:brightness-125" style={{ background: "color-mix(in srgb, var(--text) 3%, transparent)", outline: today ? "1px solid var(--accent)" : "none" }} data-testid={today ? "cal-today" : undefined}>
               <div className={`font-semibold mb-1 ${today ? "accent" : "muted"}`}>{day.getDate()}</div>
               {list.slice(0, 4).map((b) => (
                 <div key={b.id} className="truncate rounded px-1 mb-0.5" title={`${b.name} — ${b.items.filter((i) => i.rarity === 5).map((i) => i.name).join(", ")}`}
@@ -43,6 +44,18 @@ export function CalendarView({ gs }) {
           );
         })}
       </div>
+      {sel && (
+        <div className="mt-4 p-3 rounded-xl border rise" style={{ borderColor: "var(--line)" }} data-testid="cal-day-detail">
+          <div className="font-semibold mb-2">{sel.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</div>
+          {active(sel).length === 0 ? <div className="text-sm muted">Aucune bannière connue ce jour.</div> : active(sel).map((b) => (
+            <div key={b.id} className="text-sm py-1.5 border-b last:border-0" style={{ borderColor: "var(--line)" }}>
+              <b>{b.name}</b> <span className="text-xs muted">· {TYPE_LABELS[b.type] || b.type} · {fmtDate(b.start)} → {fmtDate(b.end)}</span>
+              {(b.dateEstimated || b.status === "estimation") && <span className="chip chip-bad !py-0 ml-1">ESTIMATION</span>}
+              <div className="text-xs">{b.items.map((i) => `${i.rarity}★ ${i.name}`).join(" · ")}</div>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="text-[11px] muted mt-3">Bordure pointillée = leak, estimation ou dates dérivées (ESTIMATION). Couleur principale = personnages, secondaire = armes / cônes.</div>
     </Section>
   );
@@ -87,7 +100,7 @@ function ReturnRow({ gameId, gs, item }) {
     <>
       <tr className="border-t cursor-pointer hover:bg-white/5" style={{ borderColor: "var(--line)" }} onClick={() => setOpen(!open)} data-testid={`return-row-${item.id}`}>
         <td className="py-2.5 font-semibold"><ChevronDown size={13} className="inline mr-1 muted" style={{ transform: open ? "rotate(180deg)" : "none" }} />{item.name} <span className="text-[10px] muted">{h.rarity}★</span></td>
-        <td>{fmtDate(h.first.start)}</td>
+        <td>{h.apps.length ? fmtDate(h.first.start) : "—"}</td>
         <td>{h.current ? <span className="chip chip-ok">En cours</span> : h.upcoming ? <span className="chip chip-accent">Annoncé {fmtDate(h.upcoming.start)}</span> : fmtDate(h.last.end || h.last.start)}</td>
         <td className="font-mono">{h.current || h.upcoming ? "—" : h.sinceLast != null ? `${h.sinceLast} j` : "—"}</td>
         <td className="font-mono">{h.reruns}</td>
@@ -96,7 +109,7 @@ function ReturnRow({ gameId, gs, item }) {
       </tr>
       {open && (
         <tr><td colSpan={7} className="pb-3">
-          <div className="flex flex-wrap gap-1.5 mb-2">{h.apps.map((b) => <span key={b.id} className="chip">{fmtDate(b.start)} → {fmtDate(b.end)}{b.version ? ` · v${b.version}` : ""}{b.dateEstimated ? " · ESTIMATION" : ""}</span>)}</div>
+          <div className="flex flex-wrap gap-1.5 mb-2">{h.all.map((b) => <span key={b.id} className="chip">{fmtDate(b.start)} → {fmtDate(b.end)}{b.version ? ` · v${b.version}` : ""}{b.dateEstimated ? " · ESTIMATION" : ""}</span>)}</div>
           <ItemChip gameId={gameId} gs={gs} item={item} banner={h.current || h.upcoming || null} />
         </td></tr>
       )}

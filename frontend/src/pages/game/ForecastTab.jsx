@@ -3,14 +3,15 @@ import { Plus, Trash2 } from "lucide-react";
 import { useStore, uid } from "@/lib/store";
 import { TIERS } from "@/lib/games";
 import { project, dailyRates, daysUntil } from "@/lib/forecast";
+import { allBanners } from "@/lib/bannerData";
 import { Section, NumInput, fmt } from "@/components/kit";
 
 const COLORS = { base: "#8a90a3", normal: "var(--accent)", optimistic: "var(--accent2)" };
 
 function Horizons({ game, gs }) {
-  const next = [...gs.banners].map((b) => ({ b, d: daysUntil(b.start) })).filter((x) => x.d != null && x.d > 0).sort((a, b) => a.d - b.d)[0];
+  const next = allBanners(gs).map((b) => ({ b, d: daysUntil(b.start) })).filter((x) => x.d != null && x.d > 0).sort((a, b) => a.d - b.d)[0];
   const cols = [{ d: 0, l: "Aujourd'hui" }, { d: 7, l: "Dans 7 jours" }, { d: 15, l: "Dans 15 jours" }, { d: 30, l: "Dans 30 jours" }];
-  if (next) cols.push({ d: next.d, l: `Sortie : ${next.b.featured || next.b.name}`, hl: true });
+  if (next) cols.push({ d: next.d, l: `Sortie : ${next.b.items?.filter((i) => i.rarity === 5).map((i) => i.name).join(" / ") || next.b.name}`, hl: true });
   return (
     <Section title="Estimation des ressources futures" testid="horizons-section">
       <div className="overflow-x-auto">

@@ -11,8 +11,8 @@ export const TYPE_LABELS = { char: "Personnage", weapon: "Arme", lc: "Cône de l
 const byId = (a, b) => (a.id.length - b.id.length) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 function extractList(json, gameId) {
-  if (gameId === "genshin" && Array.isArray(json.hk4e)) return json.hk4e.flatMap((a) => a.list || []);
-  if (gameId === "hsr" && Array.isArray(json.hkrpg)) return json.hkrpg.flatMap((a) => a.list || []);
+  if (gameId === "genshin" && Array.isArray(json.hk4e)) return json.hk4e[0]?.list || [];
+  if (gameId === "hsr" && Array.isArray(json.hkrpg)) return json.hkrpg[0]?.list || [];
   return json.list || [];
 }
 
@@ -25,7 +25,7 @@ export function parseWishFile(json, gameId) {
   const typeOf = (code) => Object.keys(types).find((k) => types[k].includes(String(code)));
   return list.filter((x) => x.id && typeOf(x.gacha_type)).map((x) => ({
     id: String(x.id), name: x.name, rank: Number(x.rank_type), kind: /arme|weapon|cône|light cone/i.test(x.item_type || "") ? "weapon" : "char",
-    type: typeOf(x.gacha_type), time: x.time,
+    type: typeOf(x.gacha_type), code: String(x.gacha_type), time: x.time,
   }));
 }
 

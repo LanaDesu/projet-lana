@@ -28,6 +28,7 @@ function GoalCard({ gameId, gs, goal }) {
             <span className={`chip ${p.cls}`}>{p.label}</span>
             {goal.owned && <span className="chip chip-ok">Possédé</span>}
             {goal.planId && <span className="chip">Plan de préparation lié</span>}
+            {goal.rarity === 4 && <span className="chip chip-warn" title="Les calculs modélisent l'obtention d'un 5★ vedette">Calcul 5★ : non adapté aux 4★</span>}
             <div className="flex-1" />
             <button className="btn btn-ghost btn-sm btn-danger" onClick={() => update((s) => removeGoal(s, gameId, goal.id))} data-testid={`delete-goal-${goal.id}`}><Trash2 size={14} /></button>
           </div>
@@ -117,8 +118,11 @@ function Comparison({ gameId, gs, goals }) {
 
 function Simulation({ gameId, game, gs, goals }) {
   const [tier, setTier] = useState("normal");
-  const [res, setRes] = useState(null);
+  const [run, setRun] = useState(null);
   const dated = goals.filter((g) => !g.owned).map((g) => ({ ...g, date: goalCalc(gameId, gs, g).date })).filter((g) => g.date);
+  const sig = JSON.stringify([tier, dated, gs.resources, gs.pity, gs.income, gs.bannerRules]);
+  const res = run && run.sig === sig ? run.res : null;
+  const setRes = (r) => setRun(r ? { sig, res: r } : null);
   return (
     <Section title="Simulation sur plusieurs bannières successives" testid="goals-simulation"
       right={<div className="flex gap-2"><select className="inp !w-36" value={tier} onChange={(e) => { setTier(e.target.value); setRes(null); }} data-testid="sim-tier">{TIERS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select>

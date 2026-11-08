@@ -67,7 +67,16 @@ export const SOURCES = {
 export async function fetchBannerDb(gameId) {
   const src = SOURCES[gameId];
   if (!src) throw new Error("Aucune source de données compatible pour ce jeu");
-  const fetchText = async (u) => { const r = await fetch(u, { cache: "no-store" }); if (!r.ok) throw new Error(`Source indisponible (${r.status})`); return r.text(); };
+  const fetchText = async (u) => {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 15000);
+    try {
+      const r = await fetch(u, { cache: "no-store", signal: ctl.signal });
+      if (!r.ok) throw new Error(`Source indisponible (${r.status})`);
+      return await r.text();
+    } catch (e) { throw new Error(e.name === "AbortError" ? "Délai dépassé (15 s)" : e.message); }
+    finally { clearTimeout(t); }
+  };
   const banners = await src.load(fetchText);
   if (!banners.length) throw new Error("Source vide");
   return { banners, updatedAt: new Date().toISOString(), source: src.label };
@@ -102,8 +111,11 @@ const norm = (s) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 export const sameItem = (a, b) => norm(a) === norm(b);
 
 export function itemHistory(gs, name) {
-  const apps = allBanners(gs).filter((b) => b.start && b.status !== "estimation" && b.items.some((i) => sameItem(i.name, name)));
-  if (!apps.length) return null;
+  const all = allBanners(gs).filter((b) => b.start && b.status !== "estimation" && b.items.some((i) => sameItem(i.name, name)));
+  if (!all.length) return null;
+  const apps = all.filter((b) => phaseOf(b) !== "upcoming");
+  const upcoming = all.find((b) => phaseOf(b) === "upcoming");
+  if (!apps.length) return { apps: [], first: upcoming, last: upcoming, current: null, upcoming, reruns: 0, sinceLast: null, avgGap: null, estimate: null, rarity: upcoming.items.find((i) => sameItem(i.name, name))?.rarity || 0, all };
   const first = apps[0], last = apps[apps.length - 1];
   const current = apps.find((b) => phaseOf(b) === "current");
   const past = apps.filter((b) => phaseOf(b) === "past");
@@ -119,7 +131,8 @@ export function itemHistory(gs, name) {
     const overdue = Math.round((Date.now() - base) / 86400000);
     estimate = { date: base, reliability: gaps.length >= 3 ? "moyenne" : "faible", overdue: overdue > 0 ? overdue : 0 };
   }
-  return { apps, first, last, current, upcoming: apps.find((b) => phaseOf(b) === "upcoming"), reruns: apps.length - 1, sinceLast, avgGap, estimate, rarity: Math.max(...apps.map((b) => b.items.find((i) => sameItem(i.name, name))?.rarity || 0)) };
+  if (upcoming) estimate = null;
+  return { apps, all, first, last, current, upcoming, reruns: apps.length - 1, sinceLast, avgGap, estimate, rarity: Math.max(...apps.map((b) => b.items.find((i) => sameItem(i.name, name))?.rarity || 0)) };
 }
 
 export function itemCatalog(gs) {

@@ -120,11 +120,20 @@ function ManualBanner({ gameId, gs }) {
     try {
       const list = await readJSONFile(file);
       if (!Array.isArray(list)) throw new Error("Format attendu : liste de bannières");
-      const built = list.map((x) => (Array.isArray(x.items) ? { ...x, id: `m-${uid()}`, source: "manuel", status: x.status || "officiel" } : build({ ...x, five: x.five || x.featured || "" })));
-      const bad = built.findIndex((b) => bannerError(b));
-      if (bad >= 0) throw new Error(`Bannière n°${bad + 1} : ${bannerError(built[bad])}`);
-      update((s) => { s.games[gameId].banners.push(...built); });
-      toast.success(`${built.length} bannière(s) importée(s)`);
+      const okItem = (i) => i && typeof i.name === "string" && i.name.trim() && [3, 4, 5].includes(Number(i.rarity));
+      const built = list.map((x) => {
+        if (!x || typeof x !== "object") return { bad: true };
+        if (Array.isArray(x.items)) return x.items.every(okItem) ? build({ ...x, five: x.items.filter((i) => Number(i.rarity) === 5).map((i) => i.name).join(","), four: x.items.filter((i) => Number(i.rarity) !== 5).map((i) => i.name).join(",") }) : { bad: true };
+        return build({ ...x, five: String(x.five || x.featured || ""), four: String(x.four || "") });
+      });
+      if (built.some((b) => b.bad)) throw new Error("Personnages/objets invalides (nom et rareté 3-5 requis)");
+      if (built.some((b) => !STATUS[b.status])) throw new Error("Statut invalide (officiel, leak ou estimation)");
+      const exists = new Set(allBanners(gs).map((b) => `${b.type}|${(b.start || "").slice(0, 10)}|${b.items.map((i) => i.name).sort().join(",")}`));
+      const fresh = built.filter((b) => !exists.has(`${b.type}|${(b.start || "").slice(0, 10)}|${b.items.map((i) => i.name).sort().join(",")}`));
+      const bad = fresh.findIndex((b) => bannerError(b));
+      if (bad >= 0) throw new Error(`Bannière n°${bad + 1} : ${bannerError(fresh[bad])}`);
+      update((s) => { s.games[gameId].banners.push(...fresh); });
+      toast.success(`${fresh.length} bannière(s) importée(s)${built.length - fresh.length ? ` · ${built.length - fresh.length} doublon(s) ignoré(s)` : ""}`);
     } catch (err) { toast.error(err.message); }
   };
   return (

@@ -16,7 +16,8 @@ export function goalCalc(gameId, gs, goal) {
   const est = !goal.targetDate && !banner && !estDate && hist?.estimate && !hist.estimate.overdue ? hist.estimate.date : null;
   const bannerDate = banner ? (phaseOf(banner) === "current" ? banner.end : banner.start) : null;
   const date = goal.targetDate || bannerDate || estDate || (est ? `${est.getFullYear()}-${String(est.getMonth() + 1).padStart(2, "0")}-${String(est.getDate()).padStart(2, "0")}` : null);
-  const dateKind = goal.targetDate ? "cible" : banner ? (banner.dateEstimated || banner.status === "estimation" ? "estimation" : banner.status) : estDate ? "officiel" : est ? "estimation" : null;
+  const kindOf = (b) => (b.dateEstimated || b.status === "estimation" ? "estimation" : b.status);
+  const dateKind = goal.targetDate ? "cible" : banner ? kindOf(banner) : estDate ? kindOf(hist.upcoming) : est ? "estimation" : null;
   const days = daysUntil(date);
   const atDate = days != null && days >= 0
     ? Object.fromEntries(["base", "normal", "optimistic"].map((t) => {

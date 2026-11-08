@@ -10,7 +10,7 @@ export function extractLiteral(text, varName) {
   while (i < n) {
     const ch = text[i];
     if (ch === "/" && text[i + 1] === "/") { while (i < n && text[i] !== "\n") i++; continue; }
-    if (ch === "/" && text[i + 1] === "*") { i = text.indexOf("*/", i + 2) + 2; continue; }
+    if (ch === "/" && text[i + 1] === "*") { const e = text.indexOf("*/", i + 2); if (e < 0) throw new Error("Commentaire non terminé"); i = e + 2; continue; }
     if (ch === "'" || ch === '"' || ch === "`") {
       let j = i + 1, s = "";
       while (j < n && text[j] !== ch) { if (text[j] === "\\") { s += text[j + 1]; j += 2; } else s += text[j++]; }
@@ -27,5 +27,6 @@ export function extractLiteral(text, varName) {
     out += ch; i++;
     if (depth === 0) break;
   }
+  if (depth !== 0) throw new Error("Données tronquées");
   return JSON.parse(out);
 }

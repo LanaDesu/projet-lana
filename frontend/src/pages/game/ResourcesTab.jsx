@@ -5,6 +5,7 @@ import { CloudOff, FileUp, Plus, Save, Trash2 } from "lucide-react";
 import { useStore, snapshot, readJSONFile, uid } from "@/lib/store";
 import { currentPool, pullsFrom } from "@/lib/forecast";
 import { parseWishFile, mergeWishes, wishStats } from "@/lib/importers";
+import { setOwned } from "@/lib/goalOps";
 import { Section, Field, NumInput, fmt, Empty, Tip } from "@/components/kit";
 
 function ResourceCards({ gameId, gs }) {
@@ -98,7 +99,7 @@ function SyncPanel({ gameId, game, gs }) {
         const g = s.games[gameId];
         g.wishes = wishes;
         for (const [k, v] of Object.entries(stats)) if (g.pity[k]) g.pity[k] = { count: v.pity, guaranteed: v.guaranteed };
-        for (const w of wishes) if (w.rank >= 4) g.owned[w.name] = true;
+        for (const n of new Set(wishes.filter((w) => w.rank >= 4).map((w) => w.name))) setOwned(s, gameId, n, true);
         g.lastSync = { method: "import UIGF", at: new Date().toISOString() };
         delete g.wishImport;
       });
