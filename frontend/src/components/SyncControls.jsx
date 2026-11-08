@@ -3,61 +3,84 @@ import { toast } from "sonner";
 import { Link2, LogOut, RefreshCw } from "lucide-react";
 import { GAMES } from "@/lib/games";
 import { useStore } from "@/lib/store";
-import { syncGame, syncError, isDesktop } from "@/lib/autoSync";
-import { fetchBannerDb, applyDb, SOURCES } from "@/lib/bannerData";
+import { refreshProfile } from "@/lib/autoSync";
+import { canFetchProfile, LEVEL_LABEL } from "@/lib/profile";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { AutoSync } from "@/pages/game/ResourcesTab";
 import { hoyolabAvailable, hoyolabStatus, hoyolabLogin, hoyolabLogout, applyHoyolabRoles } from "@/lib/hoyolab";
 
-// banners refresh (result reported separately) + pity sync
-export async function syncOne(id, state, update) {
-  const banners = SOURCES[id] ? fetchBannerDb(id).then((db) => { update((s) => { applyDb(s.games[id], db); delete s.games[id].bannerError; }); return true; })
-    .catch((e) => { update((s) => { s.games[id].bannerError = { at: new Date().toISOString(), msg: e.message }; }); return false; }) : Promise.resolve(true);
-  try { const r = await syncGame(id, () => state, update); r.bannersOk = await banners; return r; }
-  catch (e) { syncError(update, id, e); e.bannersOk = await banners; throw e; }
+// dashboard sync = account name + UID (+ level) only; pity sync lives in each game's Ressources tab
+export async function syncProfileOne(id, state, update) {
+  const uid = state.games[id].account?.uid;
+  if (!uid) { const e = new Error("UID à renseigner"); e.needsUid = true; throw e; }
+  if (!canFetchProfile(id)) return state.games[id].account;
+  const p = await refreshProfile(id, () => state, update, uid);
+  update((s) => { s.games[id].profileSync = { at: new Date().toISOString(), ok: true }; });
+  return p;
 }
 
-// per-game sync button for dashboard cards
+const fail = (update, id, e) => update((s) => { s.games[id].profileSync = { at: new Date().toISOString(), ok: false, msg: e.message }; });
+
 export function SyncButton({ id }) {
   const { state, update } = useStore();
   const [busy, setBusy] = useState(false);
   const [ask, setAsk] = useState(false);
-  const a = state.games[id].autoSync;
+  const ps = state.games[id].profileSync;
   const run = async () => {
     setBusy(true);
-    try {
-      const r = await syncOne(id, state, update);
-      toast.success(`${GAMES[id].name} synchronisé`, { description: `${r.added} nouveau(x) vœu(x) · pity à jour` });
-      if (r.bannersOk === false) toast.error(`${GAMES[id].name} : bannières non mises à jour`, { description: "Source indisponible, données précédentes conservées." });
-    }
-    catch (e) { if (e.needsLink) setAsk(true); else toast.error(`${GAMES[id].name} : synchronisation impossible`, { description: e.message }); }
+    try { const p = await syncProfileOne(id, state, update); toast.success(`${GAMES[id].name} : compte à jour`, { description: `${p.nickname || "?"} · UID ${p.uid}${p.level ? ` · ${LEVEL_LABEL[id]} ${p.level}` : ""}` }); }
+    catch (e) { if (e.needsUid) setAsk(true); else { fail(update, id, e); toast.error(`${GAMES[id].name} : profil indisponible`, { description: e.message }); } }
     setBusy(false);
   };
-  const label = busy ? "Sync…" : !a ? "Synchroniser" : a.ok ? `Sync. ${new Date(a.at).toLocaleDateString("fr-FR")}` : a.needsLink ? "Lien requis" : "Échec · réessayer";
+  const label = busy ? "Sync…" : !state.games[id].account?.uid ? "Ajouter le compte" : ps?.ok ? `Compte ${new Date(ps.at).toLocaleDateString("fr-FR")}` : ps ? "Échec · réessayer" : "Actualiser le compte";
   return (
     <>
-      <button className="chip hover:opacity-80" onClick={run} disabled={busy} title={a ? `${new Date(a.at).toLocaleString("fr-FR")} · ${a.msg}` : "Jamais synchronisé"} data-testid={`dash-sync-${id}`}>
+      <button className="chip hover:opacity-80" onClick={run} disabled={busy} title={ps ? `${new Date(ps.at).toLocaleString("fr-FR")}${ps.msg ? ` · ${ps.msg}` : ""}` : "Pseudo et UID du compte"} data-testid={`dash-sync-${id}`}>
         <RefreshCw size={11} className={busy ? "animate-spin" : ""} /> {label}
       </button>
-      <LinkDialog id={id} open={ask} onOpenChange={setAsk} />
+      <UidDialog id={id} open={ask} onOpenChange={setAsk} />
     </>
   );
 }
 
-export function LinkDialog({ id, open, onOpenChange }) {
-  const { state } = useStore();
+export function UidDialog({ id, open, onOpenChange }) {
+  const { state, update } = useStore();
+  const acc = state.games[id].account || {};
+  const auto = canFetchProfile(id);
+  const [f, setF] = useState({ uid: acc.uid || "", nickname: acc.nickname || "", level: acc.level || "" });
+  useEffect(() => { if (open) setF({ uid: acc.uid || "", nickname: acc.nickname || "", level: acc.level || "" }); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const save = async () => {
+    const uid = String(f.uid).trim();
+    if (!/^\d{6,12}$/.test(uid)) return toast.error("UID invalide (6 à 12 chiffres)");
+    if (acc.uid && uid !== acc.uid && !window.confirm(`Changer de compte (UID ${acc.uid} → ${uid}) ? L'historique et la pity de l'ancien compte seront remis à zéro.`)) return;
+    update((s) => {
+      const d = s.games[id];
+      if (acc.uid && uid !== acc.uid) { d.wishes = []; d.historyLink = ""; d.autoSync = null; for (const k of Object.keys(d.pity)) d.pity[k] = { ...d.pity[k], count: 0, count4: 0, guaranteed: false }; }
+      d.account = { ...(acc.uid === uid ? d.account : {}), uid, ...(!auto ? { nickname: f.nickname.trim().slice(0, 40), level: Number(f.level) || null, source: "saisie manuelle" } : {}) };
+      d.profileSync = { at: new Date().toISOString(), ok: !auto };
+    });
+    onOpenChange(false);
+    if (auto) {
+      try { const p = await refreshProfile(id, () => state, update, uid); update((s) => { s.games[id].profileSync = { at: new Date().toISOString(), ok: true }; }); toast.success(`${p.nickname || "Compte"} · UID ${uid}`); }
+      catch (e) { fail(update, id, e); toast.error("Profil indisponible", { description: e.message }); }
+    } else toast.success("Compte enregistré");
+  };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg border" style={{ background: "var(--bg)", borderColor: "var(--line)", color: "var(--text)" }} data-testid={`link-dialog-${id}`}>
-        <DialogHeader><DialogTitle>{GAMES[id].name} : lien d'historique</DialogTitle></DialogHeader>
-        <p className="text-xs muted">À faire une seule fois par jour au plus : le lien reste valable ~24 h et est réutilisé par la synchro automatique.</p>
-        <AutoSync gameId={id} gs={state.games[id]} onDone={() => onOpenChange(false)} />
+      <DialogContent className="max-w-md border" style={{ background: "var(--bg)", borderColor: "var(--line)", color: "var(--text)" }} data-testid={`uid-dialog-${id}`}>
+        <DialogHeader><DialogTitle>{GAMES[id].name} : compte</DialogTitle></DialogHeader>
+        <p className="text-xs muted">{auto ? "Indiquez votre UID : le pseudo et le niveau sont lus sur votre profil public (Enka.Network). Il est aussi repris automatiquement de vos vœux synchronisés." : "Pas de profil public pour P5X : indiquez UID, pseudo et niveau (repris automatiquement s'ils figurent dans l'historique)."}</p>
+        <div className="grid gap-2">
+          <input className="inp font-mono" placeholder="UID" value={f.uid} onChange={(e) => setF({ ...f, uid: e.target.value.replace(/\D/g, "") })} data-testid={`uid-dialog-input-${id}`} />
+          {!auto && <input className="inp" placeholder="Pseudo" value={f.nickname} onChange={(e) => setF({ ...f, nickname: e.target.value })} data-testid={`uid-dialog-nickname-${id}`} />}
+          {!auto && <input className="inp font-mono" placeholder="Niveau" value={f.level} onChange={(e) => setF({ ...f, level: e.target.value.replace(/\D/g, "") })} data-testid={`uid-dialog-level-${id}`} />}
+          <button className="btn btn-primary" onClick={save} data-testid={`uid-dialog-save-${id}`}>Enregistrer</button>
+        </div>
       </DialogContent>
     </Dialog>
   );
 }
 
-// dashboard header: sync everything + HoYoLAB account link
+// dashboard header: refresh all accounts (name / UID / level) + HoYoLAB link
 export function SyncBar() {
   const { state, update } = useStore();
   const [busy, setBusy] = useState(false);
@@ -66,16 +89,14 @@ export function SyncBar() {
   useEffect(() => { hoyolabStatus().then(setLinked).catch(() => {}); }, []);
   const all = async () => {
     setBusy(true);
-    const res = await Promise.allSettled(state.settings.enabledGames.map((id) => syncOne(id, state, update)));
     if (linked) await applyHoyolabRoles(update).catch(() => {});
     const ids = state.settings.enabledGames;
+    const res = await Promise.allSettled(ids.map((id) => syncProfileOne(id, state, update)));
     const ok = res.filter((r) => r.status === "fulfilled").length;
-    const need = ids.filter((_, k) => res[k].status === "rejected" && res[k].reason.needsLink);
-    const failed = res.map((r, k) => r.status === "rejected" && !r.reason.needsLink ? `${GAMES[ids[k]].short} : ${r.reason.message}` : null).filter(Boolean);
-    if (failed.length) toast.error(`${ok}/${res.length} jeu(x) synchronisé(s)`, { description: failed.join(" · ") });
-    const bannerKo = ids.filter((_, k) => (res[k].value || res[k].reason)?.bannersOk === false).map((i) => GAMES[i].short);
-    if (bannerKo.length) toast.error(`Bannières non mises à jour : ${bannerKo.join(", ")}`, { description: "Source indisponible, les données précédentes sont conservées." });
-    if (!failed.length) toast.success(`${ok} pity synchronisée(s)${bannerKo.length ? "" : " · bannières à jour"}`, { description: need.length ? `Lien d'historique à fournir : ${need.map((i) => GAMES[i].short).join(", ")}` : "Tout est à jour" });
+    const need = ids.filter((_, k) => res[k].status === "rejected" && res[k].reason.needsUid && !state.games[ids[k]].account?.uid);
+    const failed = ids.map((id, k) => res[k].status === "rejected" && !res[k].reason.needsUid ? (fail(update, id, res[k].reason), `${GAMES[id].short} : ${res[k].reason.message}`) : null).filter(Boolean);
+    if (failed.length) toast.error(`${ok} compte(s) actualisé(s)`, { description: failed.join(" · ") });
+    else toast.success(`${ok} compte(s) actualisé(s)`, { description: need.length ? `UID à renseigner : ${need.map((i) => GAMES[i].short).join(", ")}` : "Pseudos et UID à jour" });
     if (need.length) setAsk(need[0]);
     setBusy(false);
   };
@@ -90,13 +111,13 @@ export function SyncBar() {
   const disconnect = async () => { await hoyolabLogout(); setLinked(false); update((s) => { s.settings.hoyolab = { linked: false }; }); toast("Compte HoYoLAB délié"); };
   return (
     <div className="flex items-center gap-2 flex-wrap" data-testid="sync-bar">
-      <button className="btn btn-primary" onClick={all} disabled={busy} data-testid="sync-all-btn"><RefreshCw size={15} className={busy ? "animate-spin" : ""} /> {busy ? "Synchronisation…" : "Tout synchroniser"}</button>
+      <button className="btn btn-primary" onClick={all} disabled={busy} data-testid="sync-all-btn"><RefreshCw size={15} className={busy ? "animate-spin" : ""} /> {busy ? "Actualisation…" : "Actualiser les comptes"}</button>
       {hoyolabAvailable() ? (linked
         ? <button className="btn" onClick={disconnect} data-testid="hoyolab-logout-btn"><LogOut size={15} /> HoYoLAB lié · Déconnecter</button>
         : <button className="btn" onClick={connect} data-testid="hoyolab-login-btn"><Link2 size={15} /> Se connecter à HoYoLAB</button>)
-        : <span className="chip" title="La connexion HoYoLAB et la lecture automatique des liens fonctionnent dans l'application Windows" data-testid="hoyolab-desktop-only">Connexion HoYoLAB : application Windows</span>}
-      {!isDesktop() && <span className="text-[11px] muted">Navigateur : collez le lien d'historique une fois, la synchro le réutilise ensuite.</span>}
-      {ask && <LinkDialog id={ask} open onOpenChange={(o) => !o && setAsk(null)} />}
+        : <span className="chip" title="La connexion HoYoLAB fonctionne dans l'application Windows" data-testid="hoyolab-desktop-only">Connexion HoYoLAB : application Windows</span>}
+      <span className="text-[11px] muted">Pseudo et UID de chaque compte · la pity se synchronise dans l'onglet Ressources de chaque jeu.</span>
+      {ask && <UidDialog id={ask} open onOpenChange={(o) => !o && setAsk(null)} />}
     </div>
   );
 }
