@@ -81,7 +81,7 @@ export default function SettingsPage() {
       <Section title="Sauvegarde locale">
         <p className="text-sm muted mb-4">Toutes les données sont stockées sur cet appareil. Exportez-les pour les sauvegarder ou les transférer.</p>
         <div className="flex gap-2 flex-wrap">
-          <button className="btn btn-primary" data-testid="export-all-btn" onClick={() => exportJSON(state, `gachadesk-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`)}><Download size={15} /> Exporter tout</button>
+          <button className="btn btn-primary" data-testid="export-all-btn" onClick={() => exportJSON({ ...state, games: Object.fromEntries(Object.entries(state.games).map(([k, g]) => [k, { ...g, historyLink: undefined }])) }, `gachadesk-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`)}><Download size={15} /> Exporter tout</button>
           <button className="btn" data-testid="import-all-btn" onClick={() => ref.current.click()}><Upload size={15} /> Importer</button>
           <input ref={ref} type="file" accept=".json" hidden onChange={onImport} data-testid="import-all-input" />
           <button className="btn btn-danger" data-testid="reset-all-btn" onClick={() => { if (window.confirm("Effacer toutes les données locales ?")) { replace(defaultState()); toast("Données réinitialisées"); } }}><RotateCcw size={15} /> Réinitialiser</button>

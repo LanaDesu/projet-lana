@@ -35,7 +35,7 @@ function GoalCard({ gameId, gs, goal }) {
           </div>
           <div className="grid grid-cols-2 md:grid-cols-5 gap-2 mt-2 items-end">
             <Field label="Priorité"><select className="inp" value={goal.priority} onChange={(e) => setG((g) => { g.priority = e.target.value; })} data-testid={`goal-priority-${goal.id}`}>{PRIORITIES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></Field>
-            <Field label="Prochaine bannière (auto)"><div className="inp !h-auto text-xs truncate" title="Déterminée automatiquement d'après le nom du personnage" data-testid={`goal-banner-${goal.id}`}>{c.banner ? `${phaseOf(c.banner) === "current" ? "En cours" : "Sortie"} · ${fmtDate(c.banner.start)}${c.banner.version ? ` · v${c.banner.version}` : ""}` : "Aucune annoncée"}</div></Field>
+            <Field label="Prochaine bannière (auto)"><div className="inp !h-auto text-xs truncate" title="Déterminée automatiquement d'après le nom du personnage" data-testid={`goal-banner-${goal.id}`}>{c.banner ? (c.banner.permanent ? "Bannière permanente" : `${phaseOf(c.banner) === "current" ? "En cours" : "Sortie"} · ${fmtDate(c.banner.start)}${c.banner.version ? ` · v${c.banner.version}` : ""}`) : "Aucune annoncée"}</div></Field>
             <Field label="Date cible"><input type="date" className="inp" value={goal.targetDate || ""} onChange={(e) => setG((g) => { g.targetDate = e.target.value; })} data-testid={`goal-edit-date-${goal.id}`} /></Field>
             <Field label="Exemplaires voulus"><NumInput min={1} max={7} value={goal.copies || 1} onChange={(v) => setG((g) => { g.copies = Math.max(1, v); })} testid={`goal-edit-copies-${goal.id}`} /></Field>
             <label className="flex items-center gap-2 text-sm pb-2"><input type="checkbox" checked={!!goal.owned} onChange={(e) => update((s) => setOwned(s, gameId, goal.name, e.target.checked))} data-testid={`goal-owned-${goal.id}`} /> Déjà possédé</label>
@@ -44,7 +44,7 @@ function GoalCard({ gameId, gs, goal }) {
             <div><div className="label">Disponibles</div><div className="font-display text-xl font-bold accent" data-testid={`goal-available-${goal.id}`}>{c.available}</div></div>
             <div><div className="label">Moyenne</div><div className="font-display text-xl font-bold">{c.stats.expected}</div></div>
             <div><div className="label">90 % de chances</div><div className="font-display text-xl font-bold">{c.stats.p90}</div></div>
-            <div><div className="label">Pire cas</div><div className="font-display text-xl font-bold">{c.stats.worst}</div></div>
+            <div><div className="label">Pire cas</div><div className="font-display text-xl font-bold">{c.stats.worst ?? "aucun"}</div></div>
             <div><div className="label">Date</div><div className="text-sm font-semibold">{c.date ? fmtDate(c.date) : "—"} <DateTag kind={c.dateKind} /></div><div className="text-xs muted">{c.days != null ? (c.days >= 0 ? `J-${c.days}` : `il y a ${-c.days} j`) : ""}</div></div>
           </div>
           <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2 text-sm" data-testid={`goal-cost-${goal.id}`}>
@@ -55,8 +55,9 @@ function GoalCard({ gameId, gs, goal }) {
             </div>
             <div className="rounded-lg p-2.5" style={{ background: "color-mix(in srgb, var(--text) 4%, transparent)" }}>
               <div className="label">Pire cas (garanti)</div>
+              {c.cost.worst == null ? <div className="text-xs muted" data-testid={`goal-cost-worst-${goal.id}`}>Aucune garantie sur la bannière permanente : ce personnage n'est jamais assuré (coût moyen calculé sur sa part du pool 5★).</div> : <>
               <div><b className="font-display text-lg" data-testid={`goal-cost-worst-${goal.id}`}>{fmt(c.cost.worst)}</b> {c.currency} <span className="muted text-xs">({c.stats.worst} inv.)</span></div>
-              <div className="text-xs muted">Il vous manque <b>{fmt(c.cost.missingWorst)}</b> {c.currency}</div>
+              <div className="text-xs muted">Il vous manque <b>{fmt(c.cost.missingWorst)}</b> {c.currency}</div></>}
             </div>
           </div>
           <div className="mt-2 text-xs muted">
@@ -88,7 +89,8 @@ function AddGoal({ gameId, gs }) {
     const n = name.trim();
     if (!n) return toast.error("Indiquez un nom");
     const item = catalog.find((i) => i.name.toLowerCase() === n.toLowerCase()) || { id: n.toLowerCase().replace(/\W+/g, "-"), name: n, rarity: 5, kind };
-    const upcoming = allBanners(gs).find((b) => ["current", "upcoming"].includes(phaseOf(b)) && b.items.some((i) => i.name === item.name));
+    const upcoming = allBanners(gs).find((b) => ["current", "upcoming"].includes(phaseOf(b)) && b.items.some((i) => i.name === item.name))
+      || allBanners(gs).find((b) => b.permanent && b.items.some((i) => i.name === item.name));
     if (findGoal(gs, item.name)) return toast.error("Cet objectif existe déjà");
     update((s) => { addGoalFromItem(s, gameId, item, upcoming); });
     toast.success("Objectif enregistré");

@@ -34,7 +34,8 @@ function webCacheFile(dataDir) {
   return null;
 }
 
-function hoyoLink(logs, dataRe, urlRe) {
+// any URL carrying both authkey and the game's game_biz, whatever the query order
+function hoyoLink(logs, dataRe, biz) {
   for (const log of logs) {
     const txt = read(path.join(home, "AppData", "LocalLow", log));
     const m = lastMatch(txt, dataRe);
@@ -49,8 +50,8 @@ function hoyoLink(logs, dataRe, urlRe) {
     fs.rmSync(tmp, { force: true });
     const parts = raw.split("1/0/");
     for (let i = parts.length - 1; i >= 0; i--) {
-      const u = parts[i].match(urlRe);
-      if (u) return u[0].split("\0")[0];
+      const u = (parts[i].match(/https:\/\/[^\s\0"]+/g) || []).find((x) => /[?&]authkey=/.test(x) && new RegExp(`[?&]game_biz=${biz}`).test(x));
+      if (u) return u;
     }
   }
   return null;
@@ -75,9 +76,9 @@ function p5xLink() {
 ipcMain.handle("find-history-url", async (_e, game) => {
   if (process.platform !== "win32") throw new Error("Recherche automatique disponible uniquement sous Windows");
   if (game === "genshin") return hoyoLink(["miHoYo/Genshin Impact/output_log.txt", "miHoYo/Genshin Impact/Player.log", "miHoYo/原神/output_log.txt"],
-    /([A-Za-z]:\/[^\n\r]*?(?:GenshinImpact_Data|YuanShen_Data))/g, /https:\/\/[^\s\0"]+?(?:getGachaLog|webview_gacha|e20190909gacha-v3)[^\s\0"]*?authkey=[^\s\0"]+?game_biz=hk4e_\w+/);
+    /([A-Za-z]:\/[^\n\r]*?(?:GenshinImpact_Data|YuanShen_Data))/g, "hk4e_");
   if (game === "hsr") return hoyoLink(["Cognosphere/Star Rail/Player.log", "miHoYo/崩坏：星穹铁道/Player.log"],
-    /Loading player data from ([^\n\r]+?)\/data\.unity3d/g, /https:\/\/[^\s\0"]+?(?:getGachaLog|gacha)[^\s\0"]*?authkey=[^\s\0"]+?game_biz=hkrpg_\w+/);
+    /Loading player data from ([^\n\r]+?)\/data\.unity3d/g, "hkrpg_");
   if (game === "p5x") return p5xLink();
   return null;
 });

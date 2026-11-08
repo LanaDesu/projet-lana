@@ -114,7 +114,7 @@ export default function Dashboard() {
                   <Gauge value={c.progress} size={64} />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap"><GameLogo id={id} size={20} /><span className="font-semibold truncate">{g.name}</span><span className={`chip ${prio(g.priority).cls}`}>{prio(g.priority).label}</span>{g.owned && <span className="chip chip-ok">Possédé</span>}{c.days != null && c.days >= 0 && <span className="chip">J-{c.days}{c.dateKind === "estimation" ? " · ESTIMATION" : ""}</span>}</div>
-                    <div className="text-xs muted mt-1">{c.available} / ~{c.stats.expected} inv. (moyenne) · pire cas {c.stats.worst} · {c.remaining > 0 ? `${c.remaining} restantes` : "objectif atteignable"}</div>
+                    <div className="text-xs muted mt-1">{c.available} / ~{c.stats.expected} inv. (moyenne) · pire cas {c.stats.worst ?? "—"} · {c.remaining > 0 ? `${c.remaining} restantes` : "objectif atteignable"}</div>
                     {c.atDate && <div className="text-xs mt-1"><TrendingUp size={12} className="inline accent" /> Au {fmtDate(c.date)} : {c.atDate.normal.pulls} inv. · {pct(c.atDate.normal.prob)} de chances</div>}
                   </div>
                 </div>

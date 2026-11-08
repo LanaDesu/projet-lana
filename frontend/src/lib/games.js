@@ -105,6 +105,8 @@ export const GAMES = {
       { key: "char", label: "Personnage (événement)", base: 0.008, softStart: 0, softInc: 0, hard: 80, winRate: 0.5, verified: false, note: "Règles non vérifiées : ajustez-les dans Paramètres." },
       { key: "weapon", label: "Arme (événement)", base: 0.01, softStart: 0, softInc: 0, hard: 70, winRate: 0.5, verified: false, note: "Règles non vérifiées : ajustez-les dans Paramètres." },
       { key: "standard", label: "Permanent (Gold)", base: 0.008, softStart: 0, softInc: 0, hard: 80, winRate: 1, verified: false, note: "Pity propre, aucune vedette (règles non vérifiées)." },
+      { key: "confirmed", label: "Personnage garanti (Confirmed)", base: 0.008, softStart: 0, softInc: 0, hard: 110, winRate: 1, verified: false, note: "Vedette garantie au 5★ (pity 110 d'après lufel.net, non vérifié)." },
+      { key: "weapon_confirmed", label: "Arme garantie (Weapon Confirmed)", base: 0.01, softStart: 0, softInc: 0, hard: 95, winRate: 1, verified: false, note: "Pity 95 d'après lufel.net, non vérifié." },
     ],
     income: [
       { id: "daily", label: "Missions quotidiennes (à vérifier)", amount: 0, unit: "currency", period: "day", tier: "base", enabled: true },

@@ -21,7 +21,9 @@ export function applyWishes(s, gameId, parsed, method) {
   g.wishes = wishes;
   for (const [k, v] of Object.entries(stats)) {
     if (!g.pity[k] || !types.has(k)) continue;
-    const count = parsed.pity?.[k] ?? v.pity;
+    // P5X segment pity only if the file holds the newest known wish of that type (older exports never roll back)
+    const latest = wishes.filter((w) => w.type === k).pop();
+    const count = parsed.pity?.[k] != null && parsed.some((w) => w.id === latest?.id) ? parsed.pity[k] : v.pity;
     g.pity[k] = { ...g.pity[k], count, count4: v.pity4, guaranteed: k === "char" ? v.guaranteed : g.pity[k].guaranteed };
   }
   for (const n of new Set(wishes.filter((w) => w.rank >= 4).map((w) => w.name))) setOwned(s, gameId, n, true);
@@ -40,8 +42,9 @@ export async function syncGame(gameId, getState, update, link, onProgress) {
   let res = { added: 0, total: getState().games[gameId].wishes?.length || 0 };
   update((s) => {
     if (parsed.length) res = applyWishes(s, gameId, parsed, method);
+    else s.games[gameId].lastSync = { method: `${method} (historique vide)`, at: new Date().toISOString() };
     s.games[gameId].historyLink = url;
-    s.games[gameId].autoSync = { at: new Date().toISOString(), ok: true, msg: `${res.added} nouveau(x) vœu(x)` };
+    s.games[gameId].autoSync = { at: new Date().toISOString(), ok: true, msg: parsed.length ? `${res.added} nouveau(x) vœu(x)` : "aucun vœu dans l'historique (90 derniers jours / 6 mois selon le jeu)" };
   });
   return res;
 }
@@ -56,27 +59,28 @@ export function useAutoSync() {
   const ref = useRef(state);
   ref.current = state;
   useEffect(() => {
-    const busy = new Set();
+    const busy = new Set(), again = new Set();
     const sync = (id, notifyUser) => {
-      if (busy.has(id)) return;
+      if (busy.has(id)) { if (notifyUser) again.add(id); return; }
       busy.add(id);
       syncGame(id, () => ref.current, update)
         .then((r) => notifyUser && toast.success(`${GAMES[id].name} : pity synchronisée`, { description: `${r.added} nouveau(x) vœu(x) · ${r.total} au total` }))
         .catch((e) => { syncError(update, id, e); if (notifyUser) toast.error(`${GAMES[id].name} : synchronisation impossible`, { description: e.message }); })
-        .finally(() => busy.delete(id));
+        .finally(() => { busy.delete(id); if (again.delete(id)) sync(id, true); });
     };
     const daily = () => {
       const s = ref.current;
       for (const id of Object.keys(SOURCES)) {
         const db = s.games[id].bannerDb;
         if (db && db.source === SOURCES[id].label && db.schema === SCHEMA[id] && new Date(db.updatedAt).toDateString() === today()) continue;
-        fetchBannerDb(id).then((next) => update((d) => applyDb(d.games[id], next))).catch(() => {});
+        fetchBannerDb(id).then((next) => update((d) => { applyDb(d.games[id], next); delete d.games[id].bannerError; }))
+          .catch((e) => update((d) => { d.games[id].bannerError = { at: new Date().toISOString(), msg: e.message }; }));
       }
-      if (s.settings.lastDataRefresh !== today()) { loadHsrPack().catch(() => {}); update((d) => { d.settings.lastDataRefresh = today(); }); }
+      if (s.settings.lastDataRefresh !== today()) { loadHsrPack(true).catch(() => {}); update((d) => { d.settings.lastDataRefresh = today(); }); }
       if (s.settings.autoSync === false || !isDesktop()) return;
       for (const id of s.settings.enabledGames) {
         const a = s.games[id].autoSync;
-        if (!a || new Date(a.at).toDateString() !== today()) sync(id, false);
+        if (!a || !a.ok || new Date(a.at).toDateString() !== today()) sync(id, false);
       }
     };
     const t0 = setTimeout(daily, 3000);

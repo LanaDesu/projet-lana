@@ -184,7 +184,8 @@ export function DataSource({ gameId, gs }) {
       <div className="flex-1 min-w-[240px] text-xs">
         <div className="label mb-1">Données des bannières</div>
         {src ? <div>{src.label}</div> : <div style={{ color: "var(--warn)" }}>Aucune source fiable connue pour ce jeu : saisie manuelle uniquement.</div>}
-        <div className="muted mt-0.5">Dernière actualisation : <b data-testid="banner-db-updated">{gs.bannerDb ? new Date(gs.bannerDb.updatedAt).toLocaleString("fr-FR") : "jamais"}</b> · {allBanners(gs).length} bannières · historique conservé</div>
+        <div className="muted mt-0.5">Dernière actualisation : <b data-testid="banner-db-updated">{gs.bannerDb ? new Date(gs.bannerDb.updatedAt).toLocaleString("fr-FR") : "jamais"}</b> · {allBanners(gs).length} bannières · historique conservé · mise à jour automatique quotidienne</div>
+        {gs.bannerError && <div className="mt-0.5" style={{ color: "var(--warn)" }} data-testid="banner-db-error">Échec de la mise à jour automatique ({new Date(gs.bannerError.at).toLocaleString("fr-FR")}) : {gs.bannerError.msg}</div>}
       </div>
       {cv && <span className="chip chip-accent" data-testid="current-version">Version actuelle : {cv.version}{cv.phase ? ` · phase ${cv.phase}` : ""}</span>}
       {src && <button className="btn btn-primary" disabled={busy} onClick={refresh} data-testid="refresh-banners-btn"><RefreshCw size={14} className={busy ? "animate-spin" : ""} /> {busy ? "Mise à jour…" : "Mettre à jour"}</button>}

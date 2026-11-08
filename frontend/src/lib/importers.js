@@ -23,7 +23,7 @@ export function parseP5xPayload(json) {
       let ts = Number(r.timestamp ?? r.time ?? 0) || 0;
       if (ts && ts < 1e12) ts *= 1000;
       const ord = r.tsOrder ?? r.ts_order ?? (perTs.set(ts, (perTs.get(ts) ?? -1) + 1), perTs.get(ts));
-      out.push({ id: `${String(ts).padStart(13, "0")}${String(ord).padStart(4, "0")}${codes[0]}`, name: r.name, rank: Number(r.grade) || 3, kind: /weapon/i.test(codes[0]) ? "weapon" : "char", type, code: codes[0], time: ts ? new Date(ts).toISOString() : "" });
+      out.push({ id: `${String(ts).padStart(13, "0")}${String(ord).padStart(4, "0")}${codes[0]}:${r.name}`, name: r.name, rank: Number(r.grade) || 3, kind: /weapon/i.test(codes[0]) ? "weapon" : "char", type, code: codes[0], time: ts ? new Date(ts).toISOString() : "" });
     }
   }
   if (!out.length) throw new Error("Aucun historique trouvé");
@@ -31,7 +31,8 @@ export function parseP5xPayload(json) {
 }
 export const TYPE_LABELS = { char: "Personnage", weapon: "Arme", lc: "Cône de lumière", chronicled: "Chroniques", standard: "Permanente", beginner: "Débutant" };
 
-const byId = (a, b) => (a.id.length - b.id.length) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+const sk = (w) => w.id.split(":")[0];
+const byId = (a, b) => (sk(a).length - sk(b).length) || (sk(a) < sk(b) ? -1 : sk(a) > sk(b) ? 1 : 0);
 
 function extractList(json, gameId) {
   if (gameId === "genshin" && Array.isArray(json.hk4e)) return json.hk4e[0]?.list || [];
