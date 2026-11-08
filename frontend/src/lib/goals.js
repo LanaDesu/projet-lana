@@ -1,7 +1,13 @@
 import { GAMES } from "@/lib/games";
-import { allBanners, itemHistory, phaseOf } from "@/lib/bannerData";
+import { allBanners, itemHistory, phaseOf, sameItem } from "@/lib/bannerData";
 import { pullStats, probWithin } from "@/lib/gachaMath";
 import { currentPool, pullsFrom, project, daysUntil, daysToReach } from "@/lib/forecast";
+
+// the goal follows the character, not a banner: next current/upcoming banner featuring it
+export function nextBannerFor(gs, name) {
+  return allBanners(gs).filter((b) => !b.permanent && ["current", "upcoming"].includes(phaseOf(b)) && b.items.some((i) => sameItem(i.name, name)))
+    .sort((a, b) => (a.start || "9999").localeCompare(b.start || "9999"))[0] || null;
+}
 
 export function goalCalc(gameId, gs, goal) {
   const game = GAMES[gameId];
@@ -10,7 +16,8 @@ export function goalCalc(gameId, gs, goal) {
   const count = Math.max(0, Math.min(rules.hard - 1, Math.round(pity.count || 0)));
   const stats = pullStats(rules, count, pity.guaranteed, Math.max(1, Math.min(7, Math.round(goal.copies || 1))));
   const available = pullsFrom(currentPool(gs, rules.key), gs.pullCost);
-  const banner = allBanners(gs).find((b) => b.id === goal.bannerId);
+  const linked = allBanners(gs).find((b) => b.id === goal.bannerId);
+  const banner = linked && phaseOf(linked) !== "past" ? linked : nextBannerFor(gs, goal.name);
   const hist = itemHistory(gs, goal.name);
   const estDate = !goal.targetDate && !banner && hist?.upcoming ? hist.upcoming.start : null;
   const est = !goal.targetDate && !banner && !estDate && hist?.estimate && !hist.estimate.overdue ? hist.estimate.date : null;
@@ -25,8 +32,10 @@ export function goalCalc(gameId, gs, goal) {
         return [t, { pulls, prob: probWithin(stats.cdf, pulls) }];
       }))
     : null;
+  const currency = gs.resourceDefs.find((d) => d.kind === "currency")?.label || "monnaie";
   return {
-    rules, stats, available, banner, date, dateKind, hist, days, atDate,
+    rules, stats, available, banner, date, dateKind, hist, days, atDate, currency,
+    cost: { avg: stats.expected * gs.pullCost, worst: stats.worst * gs.pullCost, missingAvg: Math.max(0, stats.expected - available) * gs.pullCost, missingWorst: Math.max(0, stats.worst - available) * gs.pullCost },
     remaining: Math.max(0, stats.expected - available),
     remainingWorst: Math.max(0, stats.worst - available),
     probNow: probWithin(stats.cdf, available),

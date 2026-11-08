@@ -1,11 +1,14 @@
 const { app, BrowserWindow, Tray, Menu, nativeImage, shell, ipcMain, net } = require("electron");
 const path = require("path");
+const fs = require("fs");
+const os = require("os");
+const { execFile } = require("child_process");
 
 let win, tray, quitting = false;
 app.setAppUserModelId("app.gachadesk.desktop");
 
-// Main-process fetch (no CORS) restricted to the official gacha history API and public data sources.
-const ALLOWED = [/\.hoyoverse\.com$/, /\.mihoyo\.com$/, /^raw\.githubusercontent\.com$/, /^paimon\.moe$/, /^lufel\.net$/];
+// Main-process fetch (no CORS) restricted to official gacha APIs and public data sources.
+const ALLOWED = [/\.hoyoverse\.com$/, /\.mihoyo\.com$/, /^raw\.githubusercontent\.com$/, /^paimon\.moe$/, /^lufel\.net$/, /^p5x\.iant\.kr$/];
 ipcMain.handle("fetch-text", async (_e, url) => {
   const u = new URL(url);
   if (u.protocol !== "https:" || !ALLOWED.some((r) => r.test(u.hostname))) throw new Error("Domaine non autorisé");
@@ -13,6 +16,87 @@ ipcMain.handle("fetch-text", async (_e, url) => {
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.text();
 });
+
+// ---- Wish-history link discovery (read-only, same method as paimon.moe / Star Rail Station / lufel.net) ----
+const home = os.homedir();
+const read = (f, enc = "utf8") => { try { return fs.readFileSync(f, enc); } catch { return ""; } };
+const lastMatch = (text, re) => { let m, last = null; while ((m = re.exec(text))) last = m[0]; return last; };
+
+function webCacheFile(dataDir) {
+  const base = path.join(dataDir, "webCaches");
+  let dirs = [];
+  try { dirs = fs.readdirSync(base).map((d) => path.join(base, d)).filter((d) => fs.statSync(d).isDirectory()); } catch { return null; }
+  dirs.sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
+  for (const d of [...dirs, base]) {
+    const f = path.join(d, "Cache", "Cache_Data", "data_2");
+    if (fs.existsSync(f)) return f;
+  }
+  return null;
+}
+
+function hoyoLink(logs, dataRe, urlRe) {
+  for (const log of logs) {
+    const txt = read(path.join(home, "AppData", "LocalLow", log));
+    const m = lastMatch(txt, dataRe);
+    if (!m) continue;
+    const dataDir = m.replace(dataRe, "$1").replace(/\//g, path.sep);
+    const cache = webCacheFile(dataDir);
+    if (!cache) continue;
+    // cache is binary: copy then scan entries separated by "1/0/"
+    const tmp = path.join(os.tmpdir(), `gachadesk_${Date.now()}`);
+    try { fs.copyFileSync(cache, tmp); } catch { continue; }
+    const raw = read(tmp, "latin1");
+    fs.rmSync(tmp, { force: true });
+    const parts = raw.split("1/0/");
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const u = parts[i].match(urlRe);
+      if (u) return u[0].split("\0")[0];
+    }
+  }
+  return null;
+}
+
+const P5X_REGIONS = [
+  ["SEGA/p5x_en", "euweb.p5xjpupd.com"], ["perfect/p5x_sea", "web.p5x-sea.com"], ["SEGA/p5x_jp", "web.p5xjpupd.com"],
+  ["perfect/p5x_kr", "nsywl-krcard.wmupd.com"], ["perfect/p5x_tw", "wwwidcweb.p5x.com.tw"], ["perfect/p5x", "nsywl-gfcard.wmupd.com"],
+];
+function p5xLink() {
+  for (const [folder, domain] of P5X_REGIONS) {
+    const dir = path.join(home, "AppData", "LocalLow", ...folder.split("/"));
+    let files = [];
+    try { files = fs.readdirSync(dir).filter((f) => /^log_.*\.log$/.test(f)).map((f) => path.join(dir, f)); } catch { continue; }
+    files.sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
+    const re = new RegExp(`https://${domain.replace(/\./g, "\\.")}[^\\s"'<>]*`, "gi");
+    for (const f of files.slice(0, 3)) { const u = lastMatch(read(f), re); if (u) return u; }
+  }
+  return null;
+}
+
+ipcMain.handle("find-history-url", async (_e, game) => {
+  if (process.platform !== "win32") throw new Error("Recherche automatique disponible uniquement sous Windows");
+  if (game === "genshin") return hoyoLink(["miHoYo/Genshin Impact/output_log.txt", "miHoYo/Genshin Impact/Player.log", "miHoYo/原神/output_log.txt"],
+    /([A-Za-z]:\/[^\n\r]*?(?:GenshinImpact_Data|YuanShen_Data))/g, /https:\/\/[^\s\0"]+?(?:getGachaLog|webview_gacha|e20190909gacha-v3)[^\s\0"]*?authkey=[^\s\0"]+?game_biz=hk4e_\w+/);
+  if (game === "hsr") return hoyoLink(["Cognosphere/Star Rail/Player.log", "miHoYo/崩坏：星穹铁道/Player.log"],
+    /Loading player data from ([^\n\r]+?)\/data\.unity3d/g, /https:\/\/[^\s\0"]+?(?:getGachaLog|gacha)[^\s\0"]*?authkey=[^\s\0"]+?game_biz=hkrpg_\w+/);
+  if (game === "p5x") return p5xLink();
+  return null;
+});
+
+// ---- Game process watcher: notify the UI when a game is closed (triggers a sync) ----
+const PROCS = { genshin: /^(GenshinImpact|YuanShen)\.exe$/i, hsr: /^StarRail\.exe$/i, p5x: /^(P5X|p5x_\w+)\.exe$/i };
+const running = {};
+function pollGames() {
+  if (process.platform !== "win32") return;
+  execFile("tasklist", ["/FO", "CSV", "/NH"], { windowsHide: true }, (err, out) => {
+    if (err) return;
+    const names = out.split(/\r?\n/).map((l) => l.split('","')[0].replace(/^"/, ""));
+    for (const [id, re] of Object.entries(PROCS)) {
+      const now = names.some((n) => re.test(n));
+      if (running[id] && !now) win?.webContents.send("game-closed", id);
+      running[id] = now;
+    }
+  });
+}
 
 // taskbar/window icon follows the open game (official icons bundled in web/official)
 ipcMain.on("set-icon", (_e, id) => {
@@ -47,6 +131,6 @@ function createTray() {
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("second-instance", () => { win?.show(); win?.focus(); });
-  app.whenReady().then(() => { createWindow(); createTray(); });
+  app.whenReady().then(() => { createWindow(); createTray(); pollGames(); setInterval(pollGames, 20000); });
   app.on("before-quit", () => { quitting = true; });
 }

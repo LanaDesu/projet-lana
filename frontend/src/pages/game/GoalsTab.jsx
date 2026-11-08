@@ -18,7 +18,6 @@ function GoalCard({ gameId, gs, goal }) {
   const c = goalCalc(gameId, gs, goal);
   const setG = (fn) => update((s) => { fn(s.games[gameId].goals.find((x) => x.id === goal.id)); });
   const p = prio(goal.priority);
-  const upcoming = allBanners(gs).filter((b) => ["current", "upcoming"].includes(phaseOf(b)));
   return (
     <div className="rounded-xl border p-4" style={{ borderColor: goal.priority === "absolue" ? "var(--accent)" : "var(--line)", opacity: goal.owned ? 0.7 : 1 }} data-testid={`goal-card-${goal.id}`}>
       <div className="flex gap-4 items-start flex-wrap md:flex-nowrap">
@@ -36,9 +35,9 @@ function GoalCard({ gameId, gs, goal }) {
           </div>
           <div className="grid grid-cols-2 md:grid-cols-5 gap-2 mt-2 items-end">
             <Field label="Priorité"><select className="inp" value={goal.priority} onChange={(e) => setG((g) => { g.priority = e.target.value; })} data-testid={`goal-priority-${goal.id}`}>{PRIORITIES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></Field>
-            <Field label="Bannière"><select className="inp" value={goal.bannerId} onChange={(e) => setG((g) => { g.bannerId = e.target.value; })} data-testid={`goal-banner-${goal.id}`}><option value="">— aucune —</option>{upcoming.map((b) => <option key={b.id} value={b.id}>{b.items.filter((i) => i.rarity === 5).map((i) => i.name).join(" / ") || b.name} ({fmtDate(b.start)})</option>)}</select></Field>
+            <Field label="Prochaine bannière (auto)"><div className="inp !h-auto text-xs truncate" title="Déterminée automatiquement d'après le nom du personnage" data-testid={`goal-banner-${goal.id}`}>{c.banner ? `${phaseOf(c.banner) === "current" ? "En cours" : "Sortie"} · ${fmtDate(c.banner.start)}${c.banner.version ? ` · v${c.banner.version}` : ""}` : "Aucune annoncée"}</div></Field>
             <Field label="Date cible"><input type="date" className="inp" value={goal.targetDate || ""} onChange={(e) => setG((g) => { g.targetDate = e.target.value; })} data-testid={`goal-edit-date-${goal.id}`} /></Field>
-            <Field label="Exemplaires"><NumInput min={1} max={7} value={goal.copies} onChange={(v) => setG((g) => { g.copies = v; })} testid={`goal-edit-copies-${goal.id}`} /></Field>
+            <Field label="Exemplaires voulus"><NumInput min={1} max={7} value={goal.copies || 1} onChange={(v) => setG((g) => { g.copies = Math.max(1, v); })} testid={`goal-edit-copies-${goal.id}`} /></Field>
             <label className="flex items-center gap-2 text-sm pb-2"><input type="checkbox" checked={!!goal.owned} onChange={(e) => update((s) => setOwned(s, gameId, goal.name, e.target.checked))} data-testid={`goal-owned-${goal.id}`} /> Déjà possédé</label>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-5 gap-2 mt-3 text-sm">
@@ -48,8 +47,20 @@ function GoalCard({ gameId, gs, goal }) {
             <div><div className="label">Pire cas</div><div className="font-display text-xl font-bold">{c.stats.worst}</div></div>
             <div><div className="label">Date</div><div className="text-sm font-semibold">{c.date ? fmtDate(c.date) : "—"} <DateTag kind={c.dateKind} /></div><div className="text-xs muted">{c.days != null ? (c.days >= 0 ? `J-${c.days}` : `il y a ${-c.days} j`) : ""}</div></div>
           </div>
-          <div className="mt-2 text-sm">
-            Ressources nécessaires (moyenne) : <b>{fmt(c.stats.expected * gs.pullCost)}</b> monnaie · restant <b data-testid={`goal-remaining-${goal.id}`}>{c.remaining}</b> inv. ({fmt(c.remaining * gs.pullCost)}) · garanti <b>{c.remainingWorst}</b> · pity {gs.pity[c.rules.key]?.count || 0}{gs.pity[c.rules.key]?.guaranteed ? " (garanti)" : ""} · chance actuelle <b>{pct(c.probNow)}</b>
+          <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2 text-sm" data-testid={`goal-cost-${goal.id}`}>
+            <div className="rounded-lg p-2.5" style={{ background: "color-mix(in srgb, var(--accent) 8%, transparent)" }}>
+              <div className="label">Coût moyen · {goal.copies || 1} ex.</div>
+              <div><b className="font-display text-lg accent" data-testid={`goal-cost-avg-${goal.id}`}>{fmt(c.cost.avg)}</b> {c.currency} <span className="muted text-xs">({c.stats.expected} inv.)</span></div>
+              <div className="text-xs muted">Il vous manque <b data-testid={`goal-missing-avg-${goal.id}`}>{fmt(c.cost.missingAvg)}</b> {c.currency}</div>
+            </div>
+            <div className="rounded-lg p-2.5" style={{ background: "color-mix(in srgb, var(--text) 4%, transparent)" }}>
+              <div className="label">Pire cas (garanti)</div>
+              <div><b className="font-display text-lg" data-testid={`goal-cost-worst-${goal.id}`}>{fmt(c.cost.worst)}</b> {c.currency} <span className="muted text-xs">({c.stats.worst} inv.)</span></div>
+              <div className="text-xs muted">Il vous manque <b>{fmt(c.cost.missingWorst)}</b> {c.currency}</div>
+            </div>
+          </div>
+          <div className="mt-2 text-xs muted">
+            Pity actuelle {gs.pity[c.rules.key]?.count || 0}{gs.pity[c.rules.key]?.guaranteed ? " (garanti)" : ""} · restant <b data-testid={`goal-remaining-${goal.id}`}>{c.remaining}</b> inv. · chance actuelle <b>{pct(c.probNow)}</b>
           </div>
           {c.atDate && (
             <div className="mt-3 grid grid-cols-3 gap-2">
@@ -100,14 +111,14 @@ function Comparison({ gameId, gs, goals }) {
     <Section title="Comparaison des objectifs" testid="goals-comparison">
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead><tr className="text-left">{["Objectif", "Priorité", "Date de bannière", "Dernière apparition", "Nécessaire (moy. / 90 %)", "Disponible", "Chances à la date"].map((h) => <th key={h} className="label py-2 pr-3">{h}</th>)}</tr></thead>
+          <thead><tr className="text-left">{["Objectif", "Priorité", "Date de bannière", "Dernière apparition", "Nécessaire (moy. / 90 %) · coût moy. / pire cas", "Disponible", "Chances à la date"].map((h) => <th key={h} className="label py-2 pr-3">{h}</th>)}</tr></thead>
           <tbody>{rows.map(({ g, c }) => (
             <tr key={g.id} className="border-t" style={{ borderColor: "var(--line)" }} data-testid={`compare-row-${g.id}`}>
               <td className="py-2.5 font-semibold">{g.name}{g.owned && <span className="chip chip-ok !py-0 ml-1">Possédé</span>}</td>
               <td><span className={`chip ${prio(g.priority).cls}`}>{prio(g.priority).label}</span></td>
               <td>{c.date ? fmtDate(c.date) : "—"} <DateTag kind={c.dateKind} /></td>
               <td className="text-xs">{c.hist ? `${fmtDate(c.hist.last.end || c.hist.last.start)}${c.hist.sinceLast != null ? ` (${c.hist.sinceLast} j)` : ""}` : "—"}</td>
-              <td className="font-mono">{c.stats.expected} / {c.stats.p90} inv.<div className="text-[11px] muted">{fmt(c.stats.expected * gs.pullCost)} monnaie</div></td>
+              <td className="font-mono">{c.stats.expected} / {c.stats.p90} inv.<div className="text-[11px] muted">{fmt(c.cost.avg)} / {fmt(c.cost.worst)} {c.currency}</div></td>
               <td className="font-mono">{c.available}</td>
               <td>{c.atDate ? <span className="accent font-semibold">{pct(c.atDate.normal.prob)}</span> : <span className="muted text-xs">date requise</span>}</td>
             </tr>

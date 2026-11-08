@@ -93,7 +93,7 @@ export const GAMES = {
     patchDays: 42,
     resetTime: "05:00",
     energy: { label: "Endurance", max: 240, perDay: 240, unverified: true },
-    apiStatus: "Aucune API ni format d'import standard connu. Saisie manuelle uniquement.",
+    apiStatus: "Lien d'historique du jeu (méthode lufel.net) ou export JSON lufel.net.",
     unverified: true,
     resources: [
       { key: "jewels", label: "Méta-joyaux", kind: "currency", note: "Libellé modifiable" },
@@ -104,6 +104,7 @@ export const GAMES = {
     banners: [
       { key: "char", label: "Personnage (événement)", base: 0.008, softStart: 0, softInc: 0, hard: 80, winRate: 0.5, verified: false, note: "Règles non vérifiées : ajustez-les dans Paramètres." },
       { key: "weapon", label: "Arme (événement)", base: 0.01, softStart: 0, softInc: 0, hard: 70, winRate: 0.5, verified: false, note: "Règles non vérifiées : ajustez-les dans Paramètres." },
+      { key: "standard", label: "Permanent (Gold)", base: 0.008, softStart: 0, softInc: 0, hard: 80, winRate: 1, verified: false, note: "Pity propre, aucune vedette (règles non vérifiées)." },
     ],
     income: [
       { id: "daily", label: "Missions quotidiennes (à vérifier)", amount: 0, unit: "currency", period: "day", tier: "base", enabled: true },

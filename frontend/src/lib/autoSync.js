@@ -1,0 +1,87 @@
+import { useEffect, useRef } from "react";
+import { toast } from "sonner";
+import { GAMES } from "@/lib/games";
+import { useStore } from "@/lib/store";
+import { mergeWishes, wishStats } from "@/lib/importers";
+import { fetchOfficialHistory } from "@/lib/officialApi";
+import { setOwned } from "@/lib/goalOps";
+import { allBanners, fetchBannerDb, applyDb, SOURCES, SCHEMA } from "@/lib/bannerData";
+import { loadHsrPack } from "@/lib/hsrPack";
+
+export const isDesktop = () => !!window.gachadesk?.findHistoryUrl;
+const today = () => new Date().toDateString();
+
+// merges new wishes (never deletes history) and updates pity/guarantee for the banner types present
+export function applyWishes(s, gameId, parsed, method) {
+  const g = s.games[gameId];
+  const { wishes, added } = mergeWishes(g.wishes || [], parsed);
+  const std = gameId === "p5x" ? (allBanners(g).find((b) => b.permanent)?.items || []).map((i) => i.name) : undefined;
+  const stats = wishStats(wishes, gameId, std);
+  const types = new Set(parsed.map((w) => w.type));
+  g.wishes = wishes;
+  for (const [k, v] of Object.entries(stats)) {
+    if (!g.pity[k] || !types.has(k)) continue;
+    const count = parsed.pity?.[k] ?? v.pity;
+    g.pity[k] = { ...g.pity[k], count, count4: v.pity4, guaranteed: k === "char" ? v.guaranteed : g.pity[k].guaranteed };
+  }
+  for (const n of new Set(wishes.filter((w) => w.rank >= 4).map((w) => w.name))) setOwned(s, gameId, n, true);
+  g.lastSync = { method, at: new Date().toISOString() };
+  return { added, total: wishes.length };
+}
+
+// finds the history link (desktop: game cache/logs; else last saved link), downloads and applies it
+export async function syncGame(gameId, getState, update, link, onProgress) {
+  let url = link?.trim();
+  let method = "lien collé";
+  if (!url && isDesktop()) { url = await window.gachadesk.findHistoryUrl(gameId); method = "synchronisation automatique"; }
+  if (!url) { url = getState().games[gameId].historyLink; method = "dernier lien enregistré"; }
+  if (!url) throw new Error(isDesktop() ? "Lien introuvable : ouvrez l'historique des vœux dans le jeu, puis relancez." : "Collez le lien d'historique (la recherche automatique fonctionne dans l'application Windows).");
+  const parsed = await fetchOfficialHistory(gameId, url, onProgress);
+  let res = { added: 0, total: getState().games[gameId].wishes?.length || 0 };
+  update((s) => {
+    if (parsed.length) res = applyWishes(s, gameId, parsed, method);
+    s.games[gameId].historyLink = url;
+    s.games[gameId].autoSync = { at: new Date().toISOString(), ok: true, msg: `${res.added} nouveau(x) vœu(x)` };
+  });
+  return res;
+}
+
+export function syncError(update, gameId, e) {
+  update((s) => { s.games[gameId].autoSync = { at: new Date().toISOString(), ok: false, msg: e.message }; });
+}
+
+// daily: banner/character data refresh + pity sync at launch, every day, and when a game closes (desktop)
+export function useAutoSync() {
+  const { state, update } = useStore();
+  const ref = useRef(state);
+  ref.current = state;
+  useEffect(() => {
+    const busy = new Set();
+    const sync = (id, notifyUser) => {
+      if (busy.has(id)) return;
+      busy.add(id);
+      syncGame(id, () => ref.current, update)
+        .then((r) => notifyUser && toast.success(`${GAMES[id].name} : pity synchronisée`, { description: `${r.added} nouveau(x) vœu(x) · ${r.total} au total` }))
+        .catch((e) => { syncError(update, id, e); if (notifyUser) toast.error(`${GAMES[id].name} : synchronisation impossible`, { description: e.message }); })
+        .finally(() => busy.delete(id));
+    };
+    const daily = () => {
+      const s = ref.current;
+      for (const id of Object.keys(SOURCES)) {
+        const db = s.games[id].bannerDb;
+        if (db && db.source === SOURCES[id].label && db.schema === SCHEMA[id] && new Date(db.updatedAt).toDateString() === today()) continue;
+        fetchBannerDb(id).then((next) => update((d) => applyDb(d.games[id], next))).catch(() => {});
+      }
+      if (s.settings.lastDataRefresh !== today()) { loadHsrPack().catch(() => {}); update((d) => { d.settings.lastDataRefresh = today(); }); }
+      if (s.settings.autoSync === false || !isDesktop()) return;
+      for (const id of s.settings.enabledGames) {
+        const a = s.games[id].autoSync;
+        if (!a || new Date(a.at).toDateString() !== today()) sync(id, false);
+      }
+    };
+    const t0 = setTimeout(daily, 3000);
+    const t = setInterval(daily, 3600000);
+    const off = window.gachadesk?.onGameClosed?.((id) => { if (ref.current.settings.autoSync !== false && GAMES[id]) setTimeout(() => sync(id, true), 5000); });
+    return () => { clearTimeout(t0); clearInterval(t); off?.(); };
+  }, [update]);
+}

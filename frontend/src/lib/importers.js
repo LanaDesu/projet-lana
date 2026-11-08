@@ -5,7 +5,30 @@ const STANDARD_5 = {
 const TYPES = {
   genshin: { char: ["301", "400"], weapon: ["302"], chronicled: ["500"], standard: ["200"], beginner: ["100"] },
   hsr: { char: ["11"], lc: ["12"], standard: ["1"], beginner: ["2"] },
+  p5x: { char: ["Fortune"], weapon: ["Weapon"], standard: ["Gold"], confirmed: ["Confirmed"], weapon_confirmed: ["Weapon_Confirmed"], beginner: ["Newcomer"] },
 };
+
+// P5X history (lufel.net export or p5x.iant.kr response): {data: {Fortune: {records: [{fivestar, record: [...]}]}}}
+export function parseP5xPayload(json) {
+  const data = json?.data;
+  if (!data || typeof data !== "object") throw new Error("Format P5X non reconnu (export lufel.net attendu)");
+  const out = [];
+  out.pity = {};
+  for (const [type, codes] of Object.entries(TYPES.p5x)) {
+    const segs = Array.isArray(data[codes[0]]?.records) ? data[codes[0]].records : [];
+    out.pity[type] = segs.filter((g) => g && g.fivestar == null).reduce((a, g) => a + (Array.isArray(g.record) ? g.record.length : 0), 0);
+    const perTs = new Map();
+    for (const r of segs.flatMap((g) => (Array.isArray(g?.record) ? g.record : []))) {
+      if (!r || typeof r.name !== "string") continue;
+      let ts = Number(r.timestamp ?? r.time ?? 0) || 0;
+      if (ts && ts < 1e12) ts *= 1000;
+      const ord = r.tsOrder ?? r.ts_order ?? (perTs.set(ts, (perTs.get(ts) ?? -1) + 1), perTs.get(ts));
+      out.push({ id: `${String(ts).padStart(13, "0")}${String(ord).padStart(4, "0")}${codes[0]}`, name: r.name, rank: Number(r.grade) || 3, kind: /weapon/i.test(codes[0]) ? "weapon" : "char", type, code: codes[0], time: ts ? new Date(ts).toISOString() : "" });
+    }
+  }
+  if (!out.length) throw new Error("Aucun historique trouvé");
+  return out;
+}
 export const TYPE_LABELS = { char: "Personnage", weapon: "Arme", lc: "Cône de lumière", chronicled: "Chroniques", standard: "Permanente", beginner: "Débutant" };
 
 const byId = (a, b) => (a.id.length - b.id.length) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -18,6 +41,7 @@ function extractList(json, gameId) {
 
 // Normalizes UIGF v3/v4 or SRGF records to {id, name, rank, kind, type, time}
 export function parseWishFile(json, gameId) {
+  if (gameId === "p5x") return parseP5xPayload(json);
   const types = TYPES[gameId];
   if (!types) throw new Error("Import non supporté pour ce jeu");
   const list = extractList(json, gameId);
@@ -37,7 +61,7 @@ export function mergeWishes(prev, next) {
 }
 
 // per banner type: pity, guarantee, list of 5★ with their pity
-export function wishStats(wishes, gameId) {
+export function wishStats(wishes, gameId, standard5 = STANDARD_5[gameId] || []) {
   const out = {};
   for (const type of Object.keys(TYPES[gameId] || {})) {
     const items = wishes.filter((w) => w.type === type);
@@ -47,7 +71,7 @@ export function wishStats(wishes, gameId) {
     for (const w of items) { count++; count4++; if (w.rank >= 4) count4 = 0; if (w.rank === 5) { five.push({ name: w.name, pity: count, time: w.time }); last5 = w; count = 0; } }
     out[type] = {
       total: items.length, pity: count, pity4: count4, five,
-      guaranteed: type === "char" && last5 ? STANDARD_5[gameId].includes(last5.name) : false,
+      guaranteed: type === "char" && last5 ? standard5.includes(last5.name) : false,
       avg: five.length ? Math.round(five.reduce((a, f) => a + f.pity, 0) / five.length) : null,
     };
   }
