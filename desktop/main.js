@@ -8,7 +8,7 @@ let win, tray, quitting = false;
 app.setAppUserModelId("app.gachadesk.desktop");
 
 // Main-process fetch (no CORS) restricted to official gacha APIs and public data sources.
-const ALLOWED = [/\.hoyoverse\.com$/, /\.mihoyo\.com$/, /^raw\.githubusercontent\.com$/, /^paimon\.moe$/, /^lufel\.net$/, /^p5x\.iant\.kr$/];
+const ALLOWED = [/\.hoyoverse\.com$/, /\.mihoyo\.com$/, /^raw\.githubusercontent\.com$/, /^paimon\.moe$/, /^lufel\.net$/, /^p5x\.iant\.kr$/, /^enka\.network$/];
 ipcMain.handle("fetch-text", async (_e, url) => {
   const u = new URL(url);
   if (u.protocol !== "https:" || !ALLOWED.some((r) => r.test(u.hostname))) throw new Error("Domaine non autorisé");

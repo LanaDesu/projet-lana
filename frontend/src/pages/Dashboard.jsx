@@ -8,6 +8,7 @@ import { goalCalc } from "@/lib/goals";
 import { allBanners, phaseOf } from "@/lib/bannerData";
 import { prio } from "@/lib/goalOps";
 import GameLogo from "@/components/GameLogo";
+import AccountBox from "@/components/AccountBox";
 import Countdowns from "@/components/Countdown";
 import { Panel, Section, Gauge, fmt, pct, Empty, NumInput } from "@/components/kit";
 
@@ -44,6 +45,7 @@ function GameCard({ id }) {
           <div>
             <div className="flex items-center gap-2"><GameLogo id={id} size={22} /><span className="label accent">{game.tagline}</span></div>
             <Link to={`/game/${id}`} className="font-display text-xl font-bold hover:underline">{game.name}</Link>
+            <div className="mt-1.5"><AccountBox gameId={id} compact /></div>
           </div>
           <span className="chip">{gs.lastSync ? `Sync. ${new Date(gs.lastSync.at).toLocaleDateString("fr-FR")}` : "Jamais synchronisé"}</span>
         </div>

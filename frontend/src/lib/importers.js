@@ -27,6 +27,10 @@ export function parseP5xPayload(json) {
     }
   }
   if (!out.length) throw new Error("Aucun historique trouvé");
+  // profile fields, only if the payload carries them
+  const src = { ...(json.info || {}), ...(json.user || {}), ...json };
+  const acc = { uid: src.uid ?? src.userId ?? src.user_id, nickname: src.nickname ?? src.name, level: src.level };
+  if (acc.uid != null || typeof acc.nickname === "string") out.account = { ...(acc.uid != null ? { uid: String(acc.uid) } : {}), ...(typeof acc.nickname === "string" ? { nickname: acc.nickname } : {}), ...(Number(acc.level) > 0 ? { level: Number(acc.level) } : {}) };
   return out;
 }
 export const TYPE_LABELS = { char: "Personnage", weapon: "Arme", lc: "Cône de lumière", chronicled: "Chroniques", standard: "Permanente", beginner: "Débutant" };
@@ -48,10 +52,13 @@ export function parseWishFile(json, gameId) {
   const list = extractList(json, gameId);
   if (!list.length) throw new Error("Aucun historique trouvé dans le fichier");
   const typeOf = (code) => Object.keys(types).find((k) => types[k].includes(String(code)));
-  return list.filter((x) => x.id && typeOf(x.gacha_type)).map((x) => ({
+  const out = list.filter((x) => x.id && typeOf(x.gacha_type)).map((x) => ({
     id: String(x.id), name: x.name, rank: Number(x.rank_type), kind: /arme|weapon|cône|light cone/i.test(x.item_type || "") ? "weapon" : "char",
     type: typeOf(x.gacha_type), code: String(x.gacha_type), time: x.time,
   }));
+  const uid = list.find((x) => x.uid)?.uid || json.info?.uid || json.hk4e?.[0]?.uid || json.hkrpg?.[0]?.uid;
+  if (uid && /^\d{6,12}$/.test(String(uid))) out.account = { uid: String(uid) };
+  return out;
 }
 
 export function mergeWishes(prev, next) {

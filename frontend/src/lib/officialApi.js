@@ -56,5 +56,7 @@ export async function fetchOfficialHistory(gameId, link, onProgress) {
     }
   }
   if (!list.length) return [];
-  return parseWishFile({ list }, gameId);
+  const parsed = parseWishFile({ list }, gameId);
+  if (!parsed.account && list[0]?.uid) parsed.account = { uid: String(list[0].uid) };
+  return parsed;
 }

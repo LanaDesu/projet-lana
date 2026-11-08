@@ -7,6 +7,7 @@ import { fetchOfficialHistory } from "@/lib/officialApi";
 import { setOwned } from "@/lib/goalOps";
 import { allBanners, fetchBannerDb, applyDb, SOURCES, SCHEMA } from "@/lib/bannerData";
 import { loadHsrPack } from "@/lib/hsrPack";
+import { fetchProfile, canFetchProfile } from "@/lib/profile";
 
 export const isDesktop = () => !!window.gachadesk?.findHistoryUrl;
 const today = () => new Date().toDateString();
@@ -28,6 +29,7 @@ export function applyWishes(s, gameId, parsed, method) {
   }
   for (const n of new Set(wishes.filter((w) => w.rank >= 4).map((w) => w.name))) setOwned(s, gameId, n, true);
   g.lastSync = { method, at: new Date().toISOString() };
+  if (parsed.account) g.account = { ...(g.account || {}), ...parsed.account };
   return { added, total: wishes.length };
 }
 
@@ -46,7 +48,17 @@ export async function syncGame(gameId, getState, update, link, onProgress) {
     s.games[gameId].historyLink = url;
     s.games[gameId].autoSync = { at: new Date().toISOString(), ok: true, msg: parsed.length ? `${res.added} nouveau(x) vœu(x)` : "aucun vœu dans l'historique (90 derniers jours / 6 mois selon le jeu)" };
   });
+  await refreshProfile(gameId, getState, update).catch(() => {});
   return res;
+}
+
+// nickname + level from the public profile (Enka.Network) once the UID is known
+export async function refreshProfile(gameId, getState, update) {
+  const uid = getState().games[gameId].account?.uid;
+  if (!canFetchProfile(gameId) || !uid) return null;
+  const p = await fetchProfile(gameId, uid);
+  update((s) => { s.games[gameId].account = { ...(s.games[gameId].account || {}), ...p }; });
+  return p;
 }
 
 export function syncError(update, gameId, e) {
@@ -78,6 +90,10 @@ export function useAutoSync() {
       }
       if (s.settings.lastDataRefresh !== today()) { loadHsrPack(true).catch(() => {}); update((d) => { d.settings.lastDataRefresh = today(); }); }
       if (s.settings.autoSync === false || !isDesktop()) return;
+      for (const id of s.settings.enabledGames) {
+        const acc = s.games[id].account;
+        if (acc?.uid && canFetchProfile(id) && (!acc.at || new Date(acc.at).toDateString() !== today())) refreshProfile(id, () => ref.current, update).catch(() => {});
+      }
       for (const id of s.settings.enabledGames) {
         const a = s.games[id].autoSync;
         if (!a || !a.ok || new Date(a.at).toDateString() !== today()) sync(id, false);

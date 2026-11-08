@@ -3,6 +3,7 @@ import { useParams, Navigate } from "react-router-dom";
 import { GAMES } from "@/lib/games";
 import { useStore } from "@/lib/store";
 import GameLogo, { GameBackground } from "@/components/GameLogo";
+import AccountBox from "@/components/AccountBox";
 import { Link } from "react-router-dom";
 import { ImagePlus, Wallet, Flag, Target, TrendingUp, Users, ListChecks } from "lucide-react";
 import ResourcesTab from "@/pages/game/ResourcesTab";
@@ -45,6 +46,7 @@ export default function GamePage() {
             <p className="text-sm muted mt-1">
               {gs.lastSync ? `Dernière mise à jour : ${new Date(gs.lastSync.at).toLocaleString("fr-FR")} (${gs.lastSync.method})` : "Aucune donnée saisie pour l'instant"}
             </p>
+            <div className="mt-2"><AccountBox gameId={gameId} /></div>
             </div>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
