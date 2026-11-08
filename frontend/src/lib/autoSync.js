@@ -40,7 +40,11 @@ export async function syncGame(gameId, getState, update, link, onProgress) {
   let method = "lien collé";
   if (!url && isDesktop()) { url = await window.gachadesk.findHistoryUrl(gameId); method = "synchronisation automatique"; }
   if (!url) { url = getState().games[gameId].historyLink; method = "dernier lien enregistré"; }
-  if (!url) throw new Error(isDesktop() ? "Lien introuvable : ouvrez l'historique des vœux dans le jeu, puis relancez." : "Collez le lien d'historique (la recherche automatique fonctionne dans l'application Windows).");
+  if (!url) {
+    const e = new Error(isDesktop() ? "Lien introuvable : ouvrez l'historique des vœux dans le jeu, puis relancez." : "Lien d'historique à coller une première fois (ensuite la synchro le réutilise).");
+    e.needsLink = true;
+    throw e;
+  }
   const parsed = await fetchOfficialHistory(gameId, url, onProgress);
   let res = { added: 0, total: getState().games[gameId].wishes?.length || 0 };
   update((s) => {
@@ -63,7 +67,7 @@ export async function refreshProfile(gameId, getState, update) {
 }
 
 export function syncError(update, gameId, e) {
-  update((s) => { s.games[gameId].autoSync = { at: new Date().toISOString(), ok: false, msg: e.message }; });
+  update((s) => { s.games[gameId].autoSync = { at: new Date().toISOString(), ok: false, msg: e.message, needsLink: !!e.needsLink }; });
 }
 
 // daily: banner/character data refresh + pity sync at launch, every day, and when a game closes (desktop)
@@ -90,7 +94,7 @@ export function useAutoSync() {
           .catch((e) => update((d) => { d.games[id].bannerError = { at: new Date().toISOString(), msg: e.message }; }));
       }
       if (s.settings.lastDataRefresh !== today()) { loadHsrPack(true).catch(() => {}); update((d) => { d.settings.lastDataRefresh = today(); }); }
-      if (s.settings.autoSync === false || !isDesktop()) return;
+      if (s.settings.autoSync === false) return;
       if (s.settings.hoyolab?.linked && new Date(s.settings.hoyolab.at || 0).toDateString() !== today()) applyHoyolabRoles(update).catch(() => {});
       for (const id of s.settings.enabledGames) {
         const acc = s.games[id].account;
@@ -98,6 +102,7 @@ export function useAutoSync() {
       }
       for (const id of s.settings.enabledGames) {
         const a = s.games[id].autoSync;
+        if (!isDesktop() && !s.games[id].historyLink) continue;
         if (!a || !a.ok || new Date(a.at).toDateString() !== today()) sync(id, false);
       }
     };

@@ -93,7 +93,7 @@ const PS = {
   hsr: "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; Invoke-Expression (New-Object Net.WebClient).DownloadString(\"https://gist.githubusercontent.com/Star-Rail-Station/2512df54c4f35d399cc9abbde665e8f0/raw/get_warp_link_os.ps1?cachebust=srs\")",
 };
 
-function AutoSync({ gameId, gs }) {
+export function AutoSync({ gameId, gs, onDone }) {
   const { state, update } = useStore();
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState("");
@@ -104,6 +104,7 @@ function AutoSync({ gameId, gs }) {
       const r = await syncGame(gameId, () => state, update, manual ? link : "", (n) => setBusy(`${n} vœux récupérés…`));
       toast.success(`Pity synchronisée · ${r.added} nouveau(x) vœu(x)`, { description: `${r.total} vœux conservés. Compteurs mis à jour.` });
       setLink("");
+      onDone?.();
     } catch (e) { syncError(update, gameId, e); toast.error("Synchronisation impossible", { description: e.message }); }
     setBusy("");
   };

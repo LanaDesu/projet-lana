@@ -87,6 +87,35 @@ async def get_status_checks(limit: int = Query(20, ge=1, le=100)):
     return status_checks
 
 # Include the router in the main app
+import re
+import httpx
+from urllib.parse import urlparse
+from fastapi import HTTPException
+from fastapi.responses import Response
+
+RELAY_HOSTS = re.compile(r"(^|\.)(hoyoverse\.com|mihoyo\.com)$|^enka\.network$|^p5x\.iant\.kr$")
+
+
+class RelayIn(BaseModel):
+    url: str = Field(max_length=4000)
+
+
+# Read-only relay for browser CORS limits: allow-listed official/community APIs, nothing stored or logged.
+@api_router.post("/relay")
+async def relay(body: RelayIn):
+    u = urlparse(body.url)
+    if u.scheme != "https" or not u.hostname or not RELAY_HOSTS.search(u.hostname):
+        raise HTTPException(400, "Domaine non autorisé")
+    try:
+        async with httpx.AsyncClient(timeout=20, follow_redirects=False) as c:
+            r = await c.get(body.url, headers={"User-Agent": "GachaDesk/1.0", "Accept": "application/json"})
+    except httpx.HTTPError:
+        raise HTTPException(502, "Service distant injoignable")
+    if len(r.content) > 5_000_000:
+        raise HTTPException(502, "Réponse trop volumineuse")
+    return Response(content=r.content, status_code=r.status_code if r.status_code < 500 else 502, media_type="application/json")
+
+
 app.include_router(api_router)
 
 app.add_middleware(

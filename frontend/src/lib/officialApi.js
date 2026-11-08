@@ -1,4 +1,5 @@
 import { parseWishFile, parseP5xPayload } from "@/lib/importers";
+import { getText } from "@/lib/net";
 
 // Official in-game gacha history endpoints (same method as paimon.moe / Star Rail Station): the game generates
 // a temporary link (authkey) when the wish history is opened. Read-only, no password.
@@ -12,14 +13,6 @@ const P5X_SERVICE = "https://p5x.iant.kr/gacha/get_records";
 const OFFICIAL_HOST = /(^|\.)(hoyoverse|mihoyo)\.com$/;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function getText(url) {
-  if (window.gachadesk?.fetchText) return window.gachadesk.fetchText(url);
-  let r;
-  try { r = await fetch(url); } catch { throw new Error("Le navigateur bloque l'accès direct : utilisez l'application Windows (GachaDesk.exe)."); }
-  if (!r.ok) throw new Error(`Service indisponible (${r.status})`);
-  return r.text();
-}
-
 async function fetchP5x(link) {
   let u;
   try { u = new URL(link.trim()); } catch { throw new Error("Lien invalide"); }
@@ -27,6 +20,7 @@ async function fetchP5x(link) {
   let json;
   try { json = JSON.parse(await getText(`${P5X_SERVICE}?url=${encodeURIComponent(u.href)}&translate=true`)); }
   catch (e) { throw new Error(/JSON/.test(e.message) ? "Réponse illisible : lien expiré ? Rouvrez l'historique dans le jeu" : e.message); }
+  if (!json?.data && (json?.msg || json?.status)) throw new Error(`P5X : ${json.msg || "lien refusé"} — rouvrez l'historique dans le jeu puis recopiez le lien`);
   return parseP5xPayload(json);
 }
 
@@ -45,8 +39,9 @@ export async function fetchOfficialHistory(gameId, link, onProgress) {
     for (let page = 1; page < 500; page++) {
       q.set("gacha_type", type); q.set("page", String(page)); q.set("size", "20"); q.set("end_id", end);
       if (gameId === "genshin") q.set("init_type", type);
+      if (!q.get("game_biz")) q.set("game_biz", gameId === "genshin" ? "hk4e_global" : "hkrpg_global");
       const res = JSON.parse(await getText(`${base}?${q.toString()}`));
-      if (res.retcode !== 0) throw new Error(res.retcode === -101 ? "Lien expiré (valable ~24 h) : rouvrez l'historique des vœux dans le jeu" : `API : ${res.message}`);
+      if (res.retcode !== 0) throw new Error(res.retcode === -101 ? "Lien expiré (valable ~24 h) : rouvrez l'historique des vœux dans le jeu" : res.retcode === -100 ? "Lien invalide (authkey incorrecte) : recopiez le lien complet depuis le jeu" : `API : ${res.message}`);
       const rows = res.data?.list || [];
       list.push(...rows);
       onProgress?.(list.length, type);
