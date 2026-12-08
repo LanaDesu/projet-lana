@@ -140,8 +140,12 @@ ipcMain.handle("hoyolab-roles", async () => {
 // ---- Steam: official OpenID sign-in (SteamID only) + public profile; P5X UID/level are not exposed by Steam ----
 const STEAM_RETURN = "https://gachadesk.local/steam-return";
 const steamProfile = async (id) => {
-  const xml = await (await net.fetch(`https://steamcommunity.com/profiles/${id}/?xml=1`, { signal: AbortSignal.timeout(15000) })).text();
+  const res = await net.fetch(`https://steamcommunity.com/profiles/${id}/?xml=1`, { signal: AbortSignal.timeout(15000) });
+  if (!res.ok) throw new Error(`Steam indisponible (${res.status})`);
+  const xml = await res.text();
   const tag = (t, s = xml) => (s.match(new RegExp(`<${t}>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?</${t}>`)) || [])[1]?.trim() || null;
+  if (!tag("steamID64") || tag("steamID64") !== id) throw new Error("Profil Steam illisible ou introuvable");
+  if (tag("privacyState") !== "public") throw new Error("Profil Steam privé : rendez-le public (Paramètres de confidentialité Steam) pour lire le pseudo et le temps de jeu");
   const games = [...xml.matchAll(/<mostPlayedGame>([\s\S]*?)<\/mostPlayedGame>/g)].map((m) => m[1]);
   const p5x = games.find((g) => /Phantom X/i.test(tag("gameName", g) || ""));
   return { steamid: id, name: tag("steamID"), privacy: tag("privacyState"), p5xHours: p5x ? tag("hoursOnRecord", p5x) : null };
@@ -161,7 +165,7 @@ ipcMain.handle("steam-login", () => new Promise((resolve, reject) => {
       const ok = await (await net.fetch("https://steamcommunity.com/openid/login", { method: "POST", body: check.toString(), headers: { "Content-Type": "application/x-www-form-urlencoded" } })).text();
       const id = (p.get("openid.claimed_id") || "").match(/\/openid\/id\/(\d{17})$/)?.[1];
       if (!/is_valid:true/.test(ok) || !id) throw new Error("Réponse Steam non vérifiée");
-      resolve(await steamProfile(id));
+      resolve(await steamProfile(id).catch((err) => ({ steamid: id, name: null, p5xHours: null, error: err.message })));
     } catch (err) { reject(err); }
   };
   w.webContents.on("will-redirect", onNav);

@@ -18,10 +18,9 @@ export async function syncAccount(id, state, update) {
     saveSteam(update, await steamApi().profile(st.steamid));
     return "Profil Steam relu (UID et niveau P5X non fournis par Steam)";
   }
-  if (state.settings.hoyolab?.linked && hoyolabAvailable()) {
-    const roles = await applyHoyolabRoles(update);
-    if (!roles.some((r) => r.game === id)) throw new Error(`Aucun compte ${GAMES[id].name} sur ce compte HoYoLAB`);
-    return "Compte relu via HoYoLAB";
+  if (state.settings.hoyolab?.linked && hoyolabAvailable() && (await hoyolabStatus().catch(() => false))) {
+    const roles = await applyHoyolabRoles(update, id).catch(() => null);
+    if (roles?.some((r) => r.game === id)) return "Compte relu via HoYoLAB";
   }
   if (!(await refreshProfile(id, () => state, update))) throw new Error("UID inconnu : liez HoYoLAB ou saisissez l'UID (crayon)");
   return "Profil public relu (Enka.Network)";
@@ -73,6 +72,7 @@ export function SyncBar() {
       const p = await steamApi().login();
       if (!p) return toast("Connexion Steam annulée");
       saveSteam(update, p);
+      if (p.error) return toast.error(`Steam lié (SteamID ${p.steamid}) mais profil non lisible`, { description: p.error });
       toast.success(`Steam lié : ${p.name || p.steamid}`, { description: `Temps P5X : ${p.p5xHours ? `${p.p5xHours} h` : "non visible (profil privé ou jeu non joué récemment)"}. UID et niveau P5X : non fournis par Steam.` });
     } catch (e) { toast.error("Steam", { description: e.message }); }
   };

@@ -10,8 +10,8 @@ export async function hoyolabLogin() {
 }
 
 // fills nickname / UID / level of Genshin and HSR from the HoYoLAB game record card
-export async function applyHoyolabRoles(update) {
-  const roles = await api().roles();
+export async function applyHoyolabRoles(update, onlyGame) {
+  const roles = (await api().roles()).filter((r) => !onlyGame || r.game === onlyGame);
   const at = new Date().toISOString();
   update((s) => {
     for (const r of roles) {
