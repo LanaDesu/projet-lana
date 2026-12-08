@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { LayoutDashboard, Settings, Sparkles, Search } from "lucide-react";
+import { LayoutDashboard, Settings, Sparkles, Search, Users } from "lucide-react";
+import { UpdatePanel } from "@/components/Updates";
 import { GAMES } from "@/lib/games";
 import { useStore } from "@/lib/store";
 import GameLogo, { officialIcon } from "@/components/GameLogo";
@@ -44,6 +45,7 @@ export default function Layout({ children }) {
         </div>
         <Item to="/" testid="nav-dashboard"><LayoutDashboard size={17} /> Tableau de bord</Item>
         <Item to="/explore" testid="nav-explore"><Search size={17} /> Recherche & calendrier</Item>
+        <Item to="/characters" testid="nav-characters"><Users size={17} /> Mes personnages</Item>
         <div className="label px-3 pt-5 pb-2">Jeux</div>
         {state.settings.enabledGames.map((id) => (
           <Item key={id} to={`/game/${id}`} testid={`nav-game-${id}`} color={GAMES[id].accent}>
@@ -53,7 +55,7 @@ export default function Layout({ children }) {
         ))}
         <div className="flex-1" />
         <Item to="/settings" testid="nav-settings"><Settings size={17} /> Paramètres</Item>
-        <div className="text-[10px] muted px-3 pt-3">Données stockées localement · v1.0</div>
+        <UpdatePanel />
       </aside>
       <main className="flex-1 overflow-y-auto relative z-[2]">{children}</main>
     </div>

@@ -1,12 +1,19 @@
-name: Build Windows installer
+name: Build & publish Windows release
 
 on:
   push:
     branches: [main, master]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-release
+  cancel-in-progress: false
+
 jobs:
-  build:
+  release:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,11 +23,15 @@ jobs:
       - name: Install desktop tooling
         working-directory: desktop
         run: yarn install --network-timeout 600000
-      - name: Build installer
+      - name: Set version 1.0.<build number>
+        working-directory: desktop
+        run: npm version "1.0.${{ github.run_number }}" --no-git-tag-version --allow-same-version
+      - name: Build installer and publish GitHub release (latest.yml + sha512 used by the auto-updater)
         working-directory: desktop
         env:
           CI: false
-        run: yarn dist
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: yarn release -c.publish.owner=${{ github.repository_owner }} -c.publish.repo=${{ github.event.repository.name }}
       - uses: actions/upload-artifact@v4
         with:
           name: GachaDesk-Setup

@@ -1,4 +1,6 @@
-const { app, BrowserWindow, Tray, Menu, nativeImage, shell, ipcMain, net, session } = require("electron");
+const { app, BrowserWindow, Tray, Menu, nativeImage, shell, ipcMain, net, session, Notification } = require("electron");
+const { autoUpdater } = require("electron-updater");
+const crypto = require("crypto");
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
@@ -134,8 +136,26 @@ ipcMain.handle("hoyolab-roles", async () => {
   const j = await res.json();
   if (j.retcode !== 0) throw new Error(`HoYoLAB : ${j.message}`);
   const GAME = { 2: "genshin", 6: "hsr" };
-  return (j.data?.list || []).filter((x) => GAME[x.game_id]).map((x) => ({ game: GAME[x.game_id], uid: String(x.game_role_id), nickname: x.nickname, level: x.level, region: x.region_name }));
+  return (j.data?.list || []).filter((x) => GAME[x.game_id]).map((x) => ({ game: GAME[x.game_id], uid: String(x.game_role_id), nickname: x.nickname, level: x.level, region: x.region_name, server: x.region }));
 });
+
+// owned characters from the HoYoLAB battle chronicle (same session cookie; needs "show characters" public in HoYoLAB privacy)
+const dsOs = () => { const t = Math.floor(Date.now() / 1000), r = Math.random().toString(36).slice(2, 8); return `${t},${r},${crypto.createHash("md5").update(`salt=6s25p5ox5y14umn1p61aqyyvbvvl3lrt&t=${t}&r=${r}`).digest("hex")}`; };
+ipcMain.handle("hoyolab-characters", async (_e, game, uid, server) => {
+  if (!(await hoyoCookie())) throw new Error("Non connecté à HoYoLAB");
+  if (!/^\d{6,12}$/.test(String(uid)) || !/^[\w-]+$/.test(String(server || ""))) throw new Error("UID ou serveur inconnu : resynchronisez le compte");
+  const headers = { "x-rpc-language": "fr-fr", "x-rpc-lang": "fr-fr", "x-rpc-app_version": "1.5.0", "x-rpc-client_type": "5", DS: dsOs(), Referer: "https://act.hoyolab.com/", Origin: "https://act.hoyolab.com", "Content-Type": "application/json" };
+  const base = "https://bbs-api-os.hoyolab.com/game_record";
+  const res = game === "genshin"
+    ? await session.fromPartition(HOYO).fetch(`${base}/genshin/api/character/list`, { method: "POST", headers, body: JSON.stringify({ role_id: String(uid), server, sort_type: 1 }), signal: AbortSignal.timeout(20000) })
+    : await session.fromPartition(HOYO).fetch(`${base}/hkrpg/api/avatar/info?server=${server}&role_id=${uid}&need_wiki=false`, { headers, signal: AbortSignal.timeout(20000) });
+  const j = await res.json();
+  if (j.retcode === 10102) throw new Error("Personnages privés : activez « Afficher mes personnages » dans HoYoLAB › Confidentialité");
+  if (j.retcode !== 0) throw new Error(`HoYoLAB : ${j.message}`);
+  if (game === "genshin") return (j.data?.list || []).map((c) => ({ name: c.name, rarity: c.rarity, level: c.level, cons: c.actived_constellation_num, friendship: c.fetter, element: c.element, img: c.icon, weapon: c.weapon ? { name: c.weapon.name, level: c.weapon.level, rank: c.weapon.affix_level } : null }));
+  return (j.data?.avatar_list || []).map((c) => ({ name: c.name, rarity: c.rarity, level: c.level, cons: c.rank, element: c.element, img: c.icon, weapon: c.equip ? { name: c.equip.name, level: c.equip.level, rank: c.equip.rank } : null }));
+});
+
 
 // ---- Steam: official OpenID sign-in (SteamID only) + public profile; P5X UID/level are not exposed by Steam ----
 const STEAM_RETURN = "https://gachadesk.local/steam-return";
@@ -174,6 +194,53 @@ ipcMain.handle("steam-login", () => new Promise((resolve, reject) => {
   w.loadURL(`https://steamcommunity.com/openid/login?${q}`);
 }));
 
+// ---- Auto-update from GitHub releases (electron-updater checks the sha512 of latest.yml before installing) ----
+const sendUpd = (p) => win?.webContents.send("update-status", p);
+const skipFile = () => path.join(app.getPath("userData"), "update-skip.json");
+const skipped = () => { try { return JSON.parse(fs.readFileSync(skipFile(), "utf8")).version; } catch { return null; } };
+let updState = { state: "idle", version: app.getVersion() };
+function setUpd(p) { updState = { ...updState, ...p }; sendUpd(updState); }
+function setupUpdates() {
+  if (!app.isPackaged) return setUpd({ state: "dev" });
+  autoUpdater.autoDownload = false;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on("checking-for-update", () => setUpd({ state: "checking" }));
+  autoUpdater.on("update-not-available", () => setUpd({ state: "uptodate" }));
+  autoUpdater.on("update-available", (i) => {
+    if (!autoUpdater.allowDowngrade && i.version === skipped()) return setUpd({ state: "uptodate", note: `v${i.version} ignorée (retour arrière)` });
+    setUpd({ state: "downloading", next: i.version, percent: 0 });
+    autoUpdater.downloadUpdate().catch((e) => setUpd({ state: "error", error: e.message }));
+  });
+  autoUpdater.on("download-progress", (p) => setUpd({ percent: Math.round(p.percent) }));
+  autoUpdater.on("update-downloaded", (i) => {
+    setUpd({ state: "ready", next: i.version });
+    if (Notification.isSupported()) new Notification({ title: "GachaDesk : mise à jour prête", body: `Version ${i.version} téléchargée et vérifiée. Elle s'installera au redémarrage.`, icon: ICON }).show();
+  });
+  autoUpdater.on("error", (e) => setUpd({ state: "error", error: e.message }));
+  const check = () => autoUpdater.checkForUpdates().catch(() => {});
+  check(); setInterval(check, 4 * 3600 * 1000);
+}
+ipcMain.handle("update-get", () => updState);
+ipcMain.handle("update-check", () => { if (!app.isPackaged) return updState; autoUpdater.allowDowngrade = false; autoUpdater.checkForUpdates().catch((e) => setUpd({ state: "error", error: e.message })); return updState; });
+ipcMain.handle("update-install", () => { quitting = true; autoUpdater.quitAndInstall(true, true); });
+// rollback: installs the previous GitHub release (same sha512 check), then ignores the faulty version
+ipcMain.handle("update-rollback", async () => {
+  if (!app.isPackaged) throw new Error("Disponible dans l'application installée");
+  const cfg = fs.readFileSync(path.join(process.resourcesPath, "app-update.yml"), "utf8");
+  const owner = cfg.match(/owner:\s*(\S+)/)?.[1], repo = cfg.match(/repo:\s*(\S+)/)?.[1];
+  const res = await net.fetch(`https://api.github.com/repos/${owner}/${repo}/releases?per_page=20`, { headers: { Accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(15000) });
+  if (!res.ok) throw new Error(`GitHub ${res.status}`);
+  const cur = app.getVersion(), num = (v) => v.replace(/^v/, "").split(".").map(Number);
+  const older = (a, b) => { const x = num(a), y = num(b); for (let k = 0; k < 3; k++) if (x[k] !== y[k]) return x[k] < y[k]; return false; };
+  const prev = (await res.json()).filter((r) => !r.draft && !r.prerelease && older(r.tag_name, cur)).sort((a, b) => (older(a.tag_name, b.tag_name) ? 1 : -1))[0];
+  if (!prev) throw new Error("Aucune version précédente publiée");
+  fs.writeFileSync(skipFile(), JSON.stringify({ version: cur }));
+  autoUpdater.allowDowngrade = true;
+  autoUpdater.setFeedURL({ provider: "generic", url: `https://github.com/${owner}/${repo}/releases/download/${prev.tag_name}` });
+  await autoUpdater.checkForUpdates();
+  return prev.tag_name;
+});
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 1100, minHeight: 700,
@@ -203,7 +270,7 @@ else {
       app.setLoginItemSettings({ openAtLogin: true, args: ["--hidden"] });
       fs.writeFileSync(path.join(app.getPath("userData"), ".autostart-set"), "1");
     }
-    createWindow(); createTray(); pollGames(); setInterval(pollGames, 20000);
+    createWindow(); createTray(); setupUpdates(); pollGames(); setInterval(pollGames, 20000);
   });
   app.on("before-quit", () => { quitting = true; });
 }

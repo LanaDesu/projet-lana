@@ -11,10 +11,18 @@ contextBridge.exposeInMainWorld("gachadesk", {
     logout: () => ipcRenderer.invoke("hoyolab-logout"),
     status: () => ipcRenderer.invoke("hoyolab-status"),
     roles: () => ipcRenderer.invoke("hoyolab-roles"),
+    characters: (game, uid, server) => ipcRenderer.invoke("hoyolab-characters", game, uid, server),
   },
   steam: {
     login: () => ipcRenderer.invoke("steam-login"),
     profile: (id) => ipcRenderer.invoke("steam-profile", id),
+  },
+  updates: {
+    get: () => ipcRenderer.invoke("update-get"),
+    check: () => ipcRenderer.invoke("update-check"),
+    install: () => ipcRenderer.invoke("update-install"),
+    rollback: () => ipcRenderer.invoke("update-rollback"),
+    onStatus: (cb) => { const h = (_e, p) => cb(p); ipcRenderer.on("update-status", h); return () => ipcRenderer.removeListener("update-status", h); },
   },
   onGameClosed: (cb) => { const h = (_e, id) => cb(id); ipcRenderer.on("game-closed", h); return () => ipcRenderer.removeListener("game-closed", h); },
 });

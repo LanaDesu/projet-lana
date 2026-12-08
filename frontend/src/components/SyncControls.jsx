@@ -4,7 +4,7 @@ import { Link2, LogOut, RefreshCw, Gamepad2 } from "lucide-react";
 import { GAMES } from "@/lib/games";
 import { useStore } from "@/lib/store";
 import { refreshProfile } from "@/lib/autoSync";
-import { hoyolabAvailable, hoyolabStatus, hoyolabLogin, hoyolabLogout, applyHoyolabRoles } from "@/lib/hoyolab";
+import { hoyolabAvailable, hoyolabStatus, hoyolabLogin, hoyolabLogout, applyHoyolabRoles, fetchRoster } from "@/lib/hoyolab";
 
 const steamApi = () => window.gachadesk?.steam;
 const saveSteam = (update, p) => update((s) => { s.games.p5x.steam = { ...p, at: new Date().toISOString() }; });
@@ -20,7 +20,11 @@ export async function syncAccount(id, state, update) {
   }
   if (state.settings.hoyolab?.linked && hoyolabAvailable() && (await hoyolabStatus().catch(() => false))) {
     const roles = await applyHoyolabRoles(update, id).catch(() => null);
-    if (roles?.some((r) => r.game === id)) return "Compte relu via HoYoLAB";
+    const r = roles?.find((x) => x.game === id && (!state.games[id].account?.uid || x.uid === state.games[id].account.uid)) || roles?.find((x) => x.game === id);
+    if (r) {
+      const n = await fetchRoster(update, id, r.uid, r.server).then((k) => `${k} personnage(s)`, (e) => `personnages non lus : ${e.message}`);
+      return `Compte relu via HoYoLAB · ${n}`;
+    }
   }
   if (!(await refreshProfile(id, () => state, update))) throw new Error("UID inconnu : liez HoYoLAB ou saisissez l'UID (crayon)");
   return "Profil public relu (Enka.Network)";

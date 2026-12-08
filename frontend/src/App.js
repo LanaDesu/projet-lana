@@ -9,6 +9,7 @@ import { useReminders } from "@/lib/useReminders";
 import Layout from "@/components/Layout";
 import Dashboard from "@/pages/Dashboard";
 import Explore from "@/pages/Explore";
+import Characters from "@/pages/Characters";
 import GamePage from "@/pages/GamePage";
 import SettingsPage from "@/pages/Settings";
 
@@ -24,6 +25,7 @@ function Shell() {
           <Routes location={loc}>
             <Route path="/" element={<Dashboard />} />
             <Route path="/explore" element={<Explore />} />
+            <Route path="/characters" element={<Characters />} />
             <Route path="/game/:gameId" element={<GamePage />} />
             <Route path="/settings" element={<SettingsPage />} />
           </Routes>
