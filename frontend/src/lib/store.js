@@ -71,9 +71,10 @@ function load() {
     const s = JSON.parse(raw);
     const d = defaultState();
     for (const id of GAME_IDS) s.games[id] = migrateGame({ ...d.games[id], ...(s.games[id] || {}) }, id);
+    const artOld = s.settings?.artV !== 1;
     s.settings = { ...d.settings, ...s.settings };
     s.settings.enabledGames = s.settings.enabledGames.filter((g) => GAME_IDS.includes(g));
-    if (s.settings.artV !== 1) { s.settings.communityArt = true; s.settings.artV = 1; }
+    if (artOld) { s.settings.communityArt = true; s.settings.artV = 1; }
     s.settings.favorites = Array.isArray(s.settings.favorites) ? s.settings.favorites : [];
     return s;
   } catch {
