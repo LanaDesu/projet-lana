@@ -137,6 +137,39 @@ ipcMain.handle("hoyolab-roles", async () => {
   return (j.data?.list || []).filter((x) => GAME[x.game_id]).map((x) => ({ game: GAME[x.game_id], uid: String(x.game_role_id), nickname: x.nickname, level: x.level, region: x.region_name }));
 });
 
+// ---- Steam: official OpenID sign-in (SteamID only) + public profile; P5X UID/level are not exposed by Steam ----
+const STEAM_RETURN = "https://gachadesk.local/steam-return";
+const steamProfile = async (id) => {
+  const xml = await (await net.fetch(`https://steamcommunity.com/profiles/${id}/?xml=1`, { signal: AbortSignal.timeout(15000) })).text();
+  const tag = (t, s = xml) => (s.match(new RegExp(`<${t}>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?</${t}>`)) || [])[1]?.trim() || null;
+  const games = [...xml.matchAll(/<mostPlayedGame>([\s\S]*?)<\/mostPlayedGame>/g)].map((m) => m[1]);
+  const p5x = games.find((g) => /Phantom X/i.test(tag("gameName", g) || ""));
+  return { steamid: id, name: tag("steamID"), privacy: tag("privacyState"), p5xHours: p5x ? tag("hoursOnRecord", p5x) : null };
+};
+ipcMain.handle("steam-profile", (_e, id) => (/^\d{17}$/.test(String(id)) ? steamProfile(String(id)) : Promise.reject(new Error("SteamID invalide"))));
+ipcMain.handle("steam-login", () => new Promise((resolve, reject) => {
+  const q = new URLSearchParams({ "openid.ns": "http://specs.openid.net/auth/2.0", "openid.mode": "checkid_setup", "openid.return_to": STEAM_RETURN, "openid.realm": "https://gachadesk.local", "openid.identity": "http://specs.openid.net/auth/2.0/identifier_select", "openid.claimed_id": "http://specs.openid.net/auth/2.0/identifier_select" });
+  const w = new BrowserWindow({ width: 520, height: 760, parent: win, modal: true, title: "Connexion Steam", autoHideMenuBar: true, icon: ICON, webPreferences: { partition: "steam-login", contextIsolation: true, sandbox: true } });
+  let done = false;
+  const onNav = async (e, url) => {
+    if (!url.startsWith(STEAM_RETURN)) return;
+    e.preventDefault(); done = true; w.close();
+    try {
+      const p = new URL(url).searchParams;
+      // verify the assertion with Steam before trusting the SteamID
+      const check = new URLSearchParams(p); check.set("openid.mode", "check_authentication");
+      const ok = await (await net.fetch("https://steamcommunity.com/openid/login", { method: "POST", body: check.toString(), headers: { "Content-Type": "application/x-www-form-urlencoded" } })).text();
+      const id = (p.get("openid.claimed_id") || "").match(/\/openid\/id\/(\d{17})$/)?.[1];
+      if (!/is_valid:true/.test(ok) || !id) throw new Error("Réponse Steam non vérifiée");
+      resolve(await steamProfile(id));
+    } catch (err) { reject(err); }
+  };
+  w.webContents.on("will-redirect", onNav);
+  w.webContents.on("will-navigate", onNav);
+  w.on("closed", () => { if (!done) resolve(null); });
+  w.loadURL(`https://steamcommunity.com/openid/login?${q}`);
+}));
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 1100, minHeight: 700,

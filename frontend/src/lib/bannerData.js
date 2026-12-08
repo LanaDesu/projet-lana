@@ -3,7 +3,14 @@ import { parseDate, daysUntil } from "@/lib/forecast";
 
 const SMALL = new Set(["of", "the", "a", "and", "in", "to", "for", "on", "from"]);
 const titleCase = (id) => id.split(/[_-]/).map((w, i) => (i && SMALL.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(" ");
-const iso = (s) => (s ? s.replace(" ", "T") : "");
+const iso = (s, utc8) => (s ? s.replace(" ", "T") + (utc8 ? "+08:00" : "") : "");
+
+// official announcements not yet in paimon.moe (added only if paimon has no banner of that type starting that day)
+const GENSHIN_OFFICIAL = [
+  { type: "char", version: "7.3", name: "Version 7.3 · phase 1", start: "2026-12-16 06:00:00", tz: true, end: "2027-01-05 17:59:59", five: ["Anastasya", "Danica"] },
+  { type: "weapon", version: "7.3", name: "Epitome Invocation", start: "2026-12-16 06:00:00", tz: true, end: "2027-01-05 17:59:59", five: ["Silverdawn", "Torrents of Spring"] },
+  { type: "char", version: "7.3", name: "Version 7.3 · phase 2", start: "2027-01-05 18:00:00", end: "2027-01-26 14:59:59", five: ["Nicole", "Varka"] },
+];
 const addDays = (d, n) => { const x = parseDate(d); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
 
 // Minimal parser for samsara-web YAML (lists of {name, versions[], dates[{start,end}]})
@@ -114,7 +121,7 @@ export function applyDb(g, db) {
   }
 }
 
-export const SCHEMA = { genshin: 1, hsr: 3, p5x: 1 };
+export const SCHEMA = { genshin: 2, hsr: 3, p5x: 1 };
 
 export const SOURCES = {
   genshin: {
@@ -129,12 +136,21 @@ export const SOURCES = {
           const kindOf = (id) => (type === "weapon" ? "weapon" : type === "char" ? "char" : charIds.has(id) ? "char" : "weapon");
           out.push({
             id: `gi-${type}-${b.start}-${b.shortName || b.name}`, name: b.name, short: b.shortName, type, version: b.version,
-            start: iso(b.start), end: iso(b.end), status: "officiel", dateEstimated: false, source: "paimon.moe", image: b.image,
+            start: iso(b.start, !b.timezoneDependent), end: iso(b.end, true), status: "officiel", dateEstimated: false, source: "paimon.moe", image: b.image,
             items: [...(b.featured || []).map((id) => ({ id, name: titleCase(id), rarity: 5, kind: kindOf(id) })),
               ...(b.featuredRare || []).map((id) => ({ id, name: titleCase(id), rarity: 4, kind: kindOf(id) }))],
           });
         }
       }
+      for (const o of GENSHIN_OFFICIAL) {
+        if (out.some((b) => b.type === o.type && b.start.slice(0, 10) === o.start.slice(0, 10))) continue;
+        out.push({ id: `gi-off-${o.type}-${o.start.slice(0, 10)}`, name: o.name, type: o.type, version: o.version, start: iso(o.start, !o.tz), end: iso(o.end, true), status: "officiel", dateEstimated: false, source: "annonce officielle (livestream)",
+          items: o.five.map((n) => ({ id: n.toLowerCase().replace(/\W+/g, "_"), name: n, rarity: 5, kind: o.type === "weapon" ? "weapon" : "char" })) });
+      }
+      // phase number inside each version (same logic as HSR)
+      const starts = {};
+      for (const b of out) if (b.version) (starts[b.version] ||= new Set()).add(b.start.slice(0, 10));
+      for (const b of out) if (b.version) b.phase = [...starts[b.version]].sort().indexOf(b.start.slice(0, 10));
       out.push(standardBanner("genshin", STANDARD.genshin.items, STANDARD.genshin.start, "paimon.moe"));
       return out;
     },

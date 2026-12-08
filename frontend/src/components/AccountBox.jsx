@@ -58,6 +58,8 @@ export default function AccountBox({ gameId, compact }) {
       <span className="font-semibold truncate max-w-[11rem]" title={acc.nickname || ""} data-testid={`account-name-${gameId}`}>{acc.nickname || "Pseudo inconnu"}</span>
       <span className="chip font-mono" data-testid={`account-uid-label-${gameId}`}>UID {acc.uid || "—"}</span>
       <span className="chip chip-accent" data-testid={`account-level-label-${gameId}`}>{LEVEL_LABEL[gameId]} {acc.level ?? "—"}</span>
+      {gameId === "p5x" && state.games.p5x.steam?.steamid && <span className="chip" title={`SteamID ${state.games.p5x.steam.steamid}`} data-testid="account-steam-p5x">Steam {state.games.p5x.steam.name || state.games.p5x.steam.steamid}{state.games.p5x.steam.p5xHours ? ` · ${state.games.p5x.steam.p5xHours} h P5X` : ""}</span>}
+      {gameId === "p5x" && !acc.uid && <span className="text-[10px] muted" data-testid="p5x-uid-unavailable">UID/niveau P5X non accessibles via Steam : saisissez-les (crayon)</span>}
       {!compact && acc.worldLevel != null && <span className="chip">{WORLD_LABEL[gameId]} {acc.worldLevel}</span>}
       {!compact && acc.source && <span className="text-[10px] muted">{acc.source}{acc.at ? ` · ${new Date(acc.at).toLocaleDateString("fr-FR")}` : ""}</span>}
       <button className="btn btn-ghost btn-sm !px-1.5" title="Modifier" onClick={() => setEdit(true)} data-testid={`account-edit-${gameId}`}><Pencil size={12} /></button>

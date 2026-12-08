@@ -12,5 +12,9 @@ contextBridge.exposeInMainWorld("gachadesk", {
     status: () => ipcRenderer.invoke("hoyolab-status"),
     roles: () => ipcRenderer.invoke("hoyolab-roles"),
   },
+  steam: {
+    login: () => ipcRenderer.invoke("steam-login"),
+    profile: (id) => ipcRenderer.invoke("steam-profile", id),
+  },
   onGameClosed: (cb) => { const h = (_e, id) => cb(id); ipcRenderer.on("game-closed", h); return () => ipcRenderer.removeListener("game-closed", h); },
 });
