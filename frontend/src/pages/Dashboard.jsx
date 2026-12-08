@@ -7,7 +7,7 @@ import { nextReset, fmtCountdown } from "@/lib/reset";
 import { goalCalc } from "@/lib/goals";
 import { allBanners, phaseOf } from "@/lib/bannerData";
 import { prio } from "@/lib/goalOps";
-import GameLogo from "@/components/GameLogo";
+import GameLogo, { ResIcon, Portrait } from "@/components/GameLogo";
 import AccountBox from "@/components/AccountBox";
 import { SyncBar, SyncButton } from "@/components/SyncControls";
 import Countdowns from "@/components/Countdown";
@@ -24,7 +24,7 @@ function Wallet({ id, gs }) {
       <div className="label">Portefeuille</div>
       {defs.map((d) => (
         <div key={d.key} className="flex items-center justify-between gap-3 text-sm">
-          <span className={`truncate ${d === main ? "font-semibold" : "muted"}`}>{d.label}</span>
+          <span className={`truncate flex items-center gap-1.5 ${d === main ? "font-semibold" : "muted"}`}><ResIcon game={id} k={d.key} size={20} />{d.label}</span>
           <NumInput value={gs.resources[d.key]} onChange={(v) => set(d.key, v)} testid={`dash-wallet-${id}-${d.key}`} className={`inp font-mono !w-28 !py-1 text-right ${d === main ? "accent font-bold" : ""}`} />
         </div>
       ))}
@@ -106,6 +106,12 @@ export default function Dashboard() {
         <h1 className="font-display text-4xl font-bold mt-1">Tableau de bord</h1>
         <p className="muted text-sm mt-1">{new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })} · {ids.length} comptes suivis · {plans.reduce((a, b) => a + b, 0)} plans de personnages</p>
         <div className="mt-4"><SyncBar /></div>
+        {state.settings.favorites?.length > 0 && (
+          <div className="flex gap-2 mt-3 flex-wrap items-center" data-testid="dash-favorites">
+            <span className="label">Favoris</span>
+            {state.settings.favorites.map((k) => { const [g, ...n] = k.split(":"); const name = n.join(":"); return GAMES[g] ? <Link key={k} to="/explore" title={`${name} · ${GAMES[g].short}`}><Portrait game={g} name={name} size={36} rarity={5} fallback={<span className="chip">{name}</span>} /></Link> : null; })}
+          </div>
+        )}
       </header>
       <Countdowns state={state} />
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 stagger">{ids.map((id) => <GameCard key={id} id={id} />)}</div>

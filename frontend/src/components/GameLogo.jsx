@@ -41,15 +41,28 @@ export function remoteArt(game, name, kind = "characters") {
   return null;
 }
 
-export function Portrait({ game, name, size = 44, fallback, img }) {
+export const RARITY_COLOR = { 5: "#e8b85a", 4: "#a98bff" };
+
+export function Portrait({ game, name, size = 44, fallback, img, rarity }) {
   const { state } = useStore();
   const local = useMedia(mediaKey(game, "char", name));
   const [step, setStep] = useState(0);
   const remote = state.settings.communityArt ? [img, remoteArt(game, name), game === "genshin" ? remoteArt(game, name, "weapons") : null].filter(Boolean) : [];
   const url = local || remote[step];
   if (!url) return fallback;
-  return <img src={url} alt={name} loading="lazy" onError={() => setStep((s) => s + 1)} className="rounded-xl object-cover shrink-0" style={{ width: size, height: size, border: "1px solid color-mix(in srgb, var(--accent) 40%, transparent)", background: "color-mix(in srgb, var(--accent) 10%, transparent)" }} />;
+  const c = RARITY_COLOR[rarity];
+  return <img src={url} alt={name} loading="lazy" onError={() => setStep((s) => s + 1)} className="rounded-xl object-cover shrink-0" style={{ width: size, height: size, border: c ? `2px solid ${c}` : "1px solid color-mix(in srgb, var(--accent) 40%, transparent)", background: c ? `linear-gradient(160deg, ${c}55, transparent)` : "color-mix(in srgb, var(--accent) 10%, transparent)" }} />;
 }
+
+// currency / ticket icons (paimon.moe, StarRailRes, lufel.net — game assets), keyed by resource key
+const SRR = "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/item";
+const LUF = (n) => `https://lufel.net/assets/img/pay/${encodeURIComponent(n)}.png`;
+const RES_ICONS = {
+  genshin: { primogems: "https://paimon.moe/images/primogem.png", genesis: "https://paimon.moe/images/genesis_crystal.png", intertwined: "https://paimon.moe/images/intertwined_fate.png", acquaint: "https://paimon.moe/images/acquaint_fate.png", starglitter: "https://paimon.moe/images/masterless_starglitter.png", stardust: "https://paimon.moe/images/masterless_stardust.png" },
+  hsr: { jades: `${SRR}/900001.png`, oneiric: `${SRR}/3.png`, special: `${SRR}/102.png`, rail: `${SRR}/101.png`, starlight: `${SRR}/252.png`, embers: `${SRR}/251.png` },
+  p5x: { jewels: LUF("이계 수정"), ticket_char: LUF("정해진 운명"), ticket_weapon: LUF("정해진 코인") },
+};
+export const ResIcon = ({ game, k, size = 22 }) => (RES_ICONS[game]?.[k] ? <ItemIcon game={game} name={k} size={size} src={RES_ICONS[game][k]} /> : null);
 
 export function ItemIcon({ game, name, size = 22, src }) {
   const { state } = useStore();

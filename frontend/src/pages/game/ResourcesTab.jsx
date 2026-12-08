@@ -7,6 +7,7 @@ import { currentPool, pullsFrom } from "@/lib/forecast";
 import { parseWishFile } from "@/lib/importers";
 import { applyWishes, syncGame, syncError, isDesktop } from "@/lib/autoSync";
 import { Section, Field, NumInput, fmt, Empty, Tip, Bar } from "@/components/kit";
+import { ResIcon } from "@/components/GameLogo";
 
 function ResourceCards({ gameId, gs }) {
   const { update } = useStore();
@@ -38,7 +39,7 @@ function ResourceCards({ gameId, gs }) {
         {gs.resourceDefs.map((d) => (
           <div key={d.key} className="rounded-xl p-4 border" style={{ borderColor: "var(--line)", background: "color-mix(in srgb, var(--text) 3%, transparent)" }}>
             <div className="flex items-center justify-between gap-2 mb-2">
-              <span className="text-sm font-semibold truncate">{d.label}</span>
+              <span className="text-sm font-semibold truncate flex items-center gap-1.5"><ResIcon game={gameId} k={d.key} />{d.label}</span>
               <div className="flex items-center gap-1">
                 <span className={`chip ${d.kind === "currency" ? "chip-accent" : ""}`}>{{ currency: "Monnaie", ticket: "Ticket", exchange: "Échange", info: "Info" }[d.kind]}</span>
                 {d.custom && <button className="btn btn-ghost btn-sm btn-danger" onClick={() => update((s) => { s.games[gameId].resourceDefs = s.games[gameId].resourceDefs.filter((x) => x.key !== d.key); })}><Trash2 size={13} /></button>}

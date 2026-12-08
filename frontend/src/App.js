@@ -8,6 +8,7 @@ import { Toaster } from "sonner";
 import { useReminders } from "@/lib/useReminders";
 import Layout from "@/components/Layout";
 import Dashboard from "@/pages/Dashboard";
+import Explore from "@/pages/Explore";
 import GamePage from "@/pages/GamePage";
 import SettingsPage from "@/pages/Settings";
 
@@ -22,6 +23,7 @@ function Shell() {
         <motion.div key={loc.pathname} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }} className="min-h-full">
           <Routes location={loc}>
             <Route path="/" element={<Dashboard />} />
+            <Route path="/explore" element={<Explore />} />
             <Route path="/game/:gameId" element={<GamePage />} />
             <Route path="/settings" element={<SettingsPage />} />
           </Routes>

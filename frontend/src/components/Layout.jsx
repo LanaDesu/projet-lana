@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { LayoutDashboard, Settings, Sparkles } from "lucide-react";
+import { LayoutDashboard, Settings, Sparkles, Search } from "lucide-react";
 import { GAMES } from "@/lib/games";
 import { useStore } from "@/lib/store";
 import GameLogo, { officialIcon } from "@/components/GameLogo";
@@ -43,6 +43,7 @@ export default function Layout({ children }) {
           </div>
         </div>
         <Item to="/" testid="nav-dashboard"><LayoutDashboard size={17} /> Tableau de bord</Item>
+        <Item to="/explore" testid="nav-explore"><Search size={17} /> Recherche & calendrier</Item>
         <div className="label px-3 pt-5 pb-2">Jeux</div>
         {state.settings.enabledGames.map((id) => (
           <Item key={id} to={`/game/${id}`} testid={`nav-game-${id}`} color={GAMES[id].accent}>

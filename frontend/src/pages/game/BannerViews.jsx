@@ -10,14 +10,14 @@ const MONTHS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet"
 const DOW = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 const dayStart = (d) => { const x = parseDate(d); x.setHours(0, 0, 0, 0); return x; };
 
-export function CalendarView({ gs }) {
+export function CalendarView({ gs, banners: given }) {
   const now = new Date();
   const [m, setM] = useState({ y: now.getFullYear(), mo: now.getMonth() });
   const [sel, setSel] = useState(null);
   const first = new Date(m.y, m.mo, 1);
   const offset = (first.getDay() + 6) % 7;
   const nDays = new Date(m.y, m.mo + 1, 0).getDate();
-  const banners = allBanners(gs).filter((b) => b.start && !b.permanent);
+  const banners = given || allBanners(gs).filter((b) => b.start && !b.permanent);
   const active = (day) => banners.filter((b) => dayStart(b.start) <= day && (!b.end || dayStart(b.end) >= day));
   const move = (k) => setM(({ y, mo }) => { const d = new Date(y, mo + k, 1); return { y: d.getFullYear(), mo: d.getMonth() }; });
   const cells = [...Array(offset).fill(null), ...Array.from({ length: nDays }, (_, i) => new Date(m.y, m.mo, i + 1))];
@@ -35,8 +35,8 @@ export function CalendarView({ gs }) {
               <div className={`font-semibold mb-1 ${today ? "accent" : "muted"}`}>{day.getDate()}</div>
               {list.slice(0, 4).map((b) => (
                 <div key={b.id} className="truncate rounded px-1 mb-0.5" title={`${b.name} — ${b.items.filter((i) => i.rarity === 5).map((i) => i.name).join(", ")}`}
-                  style={{ background: b.type === "char" ? "color-mix(in srgb, var(--accent) 22%, transparent)" : "color-mix(in srgb, var(--accent2) 20%, transparent)", border: b.status !== "officiel" || b.dateEstimated ? "1px dashed var(--warn)" : "none" }}>
-                  {b.items.filter((i) => i.rarity === 5).map((i) => i.name).join(" / ") || b.name}
+                  style={{ background: b.color ? `${b.color}33` : b.type === "char" ? "color-mix(in srgb, var(--accent) 22%, transparent)" : "color-mix(in srgb, var(--accent2) 20%, transparent)", borderLeft: b.color ? `3px solid ${b.color}` : undefined, border: b.status !== "officiel" || b.dateEstimated ? "1px dashed var(--warn)" : undefined }}>
+                  {b.gameShort ? `${b.gameShort} · ` : ""}{b.items.filter((i) => i.rarity === 5).map((i) => i.name).join(" / ") || b.name}
                 </div>
               ))}
               {list.length > 4 && <div className="muted">+{list.length - 4}</div>}
@@ -49,7 +49,7 @@ export function CalendarView({ gs }) {
           <div className="font-semibold mb-2">{sel.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</div>
           {active(sel).length === 0 ? <div className="text-sm muted">Aucune bannière connue ce jour.</div> : active(sel).map((b) => (
             <div key={b.id} className="text-sm py-1.5 border-b last:border-0" style={{ borderColor: "var(--line)" }}>
-              <b>{b.name}</b> <span className="text-xs muted">· {TYPE_LABELS[b.type] || b.type} · {fmtDate(b.start)} → {fmtDate(b.end)}</span>
+              <b>{b.gameShort ? `${b.gameShort} · ` : ""}{b.name}</b> <span className="text-xs muted">· {TYPE_LABELS[b.type] || b.type} · {fmtDate(b.start)} → {fmtDate(b.end)}</span>
               {(b.dateEstimated || b.status === "estimation") && <span className="chip chip-bad !py-0 ml-1">ESTIMATION</span>}
               <div className="text-xs">{b.items.map((i) => `${i.rarity}★ ${i.name}`).join(" · ")}</div>
             </div>

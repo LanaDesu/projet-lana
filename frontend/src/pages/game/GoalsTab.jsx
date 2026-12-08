@@ -10,6 +10,7 @@ import { simulateSequence } from "@/lib/simulate";
 import { ItemChip } from "@/pages/game/BannersTab";
 import { fmtDate } from "@/lib/forecast";
 import { Section, Field, NumInput, Gauge, Bar, Empty, pct, fmt } from "@/components/kit";
+import { Portrait } from "@/components/GameLogo";
 
 const DateTag = ({ kind }) => kind === "estimation" ? <span className="chip chip-bad !py-0">ESTIMATION</span> : kind === "leak" ? <span className="chip chip-warn !py-0">Leak</span> : kind === "officiel" ? <span className="chip chip-ok !py-0">Officiel</span> : kind === "cible" ? <span className="chip !py-0">Date cible</span> : null;
 
@@ -21,6 +22,7 @@ function GoalCard({ gameId, gs, goal }) {
   return (
     <div className="rounded-xl border p-4" style={{ borderColor: goal.priority === "absolue" ? "var(--accent)" : "var(--line)", opacity: goal.owned ? 0.7 : 1 }} data-testid={`goal-card-${goal.id}`}>
       <div className="flex gap-4 items-start flex-wrap md:flex-nowrap">
+        <Portrait game={gameId} name={goal.name} size={86} rarity={5} fallback={null} />
         <Gauge value={goal.owned ? 1 : c.progress} size={86} sub={goal.owned ? "possédé" : "vers la moyenne"} testid={`goal-gauge-${goal.id}`} />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
