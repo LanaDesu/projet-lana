@@ -58,7 +58,9 @@ export function Portrait({ game, name, size = 44, fallback, img, rarity }) {
 // currency / ticket icons (paimon.moe, StarRailRes, lufel.net — game assets), keyed by resource key
 const SRR = "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/item";
 const LUF = (n) => `https://lufel.net/assets/img/pay/${encodeURIComponent(n)}.png`;
+const WWA = (n) => `https://raw.githubusercontent.com/555me/Wuthering-Waves-GameAssets/main/UI/UIResources/Common/Image/IconA/T_IconA_${n}_UI.png`;
 const RES_ICONS = {
+  wuwa: { astrites: WWA("zcpq"), lunites: WWA("cdtq"), radiant: WWA("jzmy"), forging: WWA("jzmy_01"), lustrous: WWA("qpmy"), coral: WWA("ybsh") },
   genshin: { primogems: "https://paimon.moe/images/primogem.png", genesis: "https://paimon.moe/images/genesis_crystal.png", intertwined: "https://paimon.moe/images/intertwined_fate.png", acquaint: "https://paimon.moe/images/acquaint_fate.png", starglitter: "https://paimon.moe/images/masterless_starglitter.png", stardust: "https://paimon.moe/images/masterless_stardust.png" },
   hsr: { jades: `${SRR}/900001.png`, oneiric: `${SRR}/3.png`, special: `${SRR}/102.png`, rail: `${SRR}/101.png`, starlight: `${SRR}/252.png`, embers: `${SRR}/251.png` },
   p5x: { jewels: LUF("이계 수정"), ticket_char: LUF("정해진 운명"), ticket_weapon: LUF("정해진 코인") },

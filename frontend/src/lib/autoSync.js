@@ -42,7 +42,9 @@ export async function syncGame(gameId, getState, update, link, onProgress) {
   if (!url && isDesktop()) { url = await window.gachadesk.findHistoryUrl(gameId); method = "synchronisation automatique"; }
   if (!url) { url = getState().games[gameId].historyLink; method = "dernier lien enregistré"; }
   if (!url) {
-    const e = new Error(isDesktop() ? "Lien introuvable : ouvrez l'historique des vœux dans le jeu, puis relancez." : "Lien d'historique à coller une première fois (ensuite la synchro le réutilise).");
+    const e = new Error(gameId === "p5x" && isDesktop()
+      ? "Lien P5X introuvable : P5X n'écrit le lien dans son journal que si son serveur d'historique est injoignable. Lancez P5X_Gacha_Link (github.com/iantCode/P5X_Gacha_Link, méthode lufel.net), ouvrez l'historique d'invocation dans le jeu, puis relancez la synchronisation ou collez le lien."
+      : isDesktop() ? "Lien introuvable : ouvrez l'historique des vœux dans le jeu, puis relancez." : "Lien d'historique à coller une première fois (ensuite la synchro le réutilise).");
     e.needsLink = true;
     throw e;
   }

@@ -2,7 +2,8 @@ import { useState, useRef } from "react";
 import { toast } from "sonner";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Copy, FileUp, Plus, RefreshCw, Save, Trash2 } from "lucide-react";
-import { useStore, snapshot, readJSONFile, uid } from "@/lib/store";
+import { useStore, recordHistory, readJSONFile, uid } from "@/lib/store";
+import { GAMES } from "@/lib/games";
 import { currentPool, pullsFrom } from "@/lib/forecast";
 import { parseWishFile } from "@/lib/importers";
 import { applyWishes, syncGame, syncError, isDesktop } from "@/lib/autoSync";
@@ -19,7 +20,7 @@ function ResourceCards({ gameId, gs }) {
       const g = s.games[gameId];
       g.resources = { ...g.resources, ...Object.fromEntries(Object.keys(dirty).map((k) => [k, draft[k]])) };
       g.lastSync = { method: "saisie manuelle", at: new Date().toISOString() };
-      g.history.push(snapshot(g));
+      recordHistory(g);
     });
     setDirty({});
     toast.success("Ressources enregistrées");
@@ -172,6 +173,36 @@ function SyncPanel({ gameId, gs }) {
   );
 }
 
+function HistoryChart({ data, dataKey, name, id, testid }) {
+  return (
+    <div className="h-60" data-testid={testid}>
+      <ResponsiveContainer>
+        <AreaChart data={data}>
+          <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--accent)" stopOpacity={0.4} /><stop offset="1" stopColor="var(--accent)" stopOpacity={0} /></linearGradient></defs>
+          <CartesianGrid stroke="rgba(255,255,255,.05)" vertical={false} />
+          <XAxis dataKey="d" tick={{ fill: "#8a90a3", fontSize: 11 }} axisLine={false} tickLine={false} />
+          <YAxis tick={{ fill: "#8a90a3", fontSize: 11 }} axisLine={false} tickLine={false} width={48} />
+          <Tooltip contentStyle={{ background: "#141721", border: "1px solid rgba(255,255,255,.1)", borderRadius: 10 }} />
+          <Area type="monotone" dataKey={dataKey} name={name} stroke="var(--accent)" fill={`url(#${id})`} strokeWidth={2} connectNulls />
+        </AreaChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+// main currency only (primo-gemmes, jades, polychromes, astrites…)
+function CurrencyHistory({ gameId, gs }) {
+  const key = GAMES[gameId].currencyKey;
+  const label = gs.resourceDefs.find((d) => d.key === key)?.label || "Monnaie";
+  const data = gs.history.filter((h) => h[key] != null).map((h) => ({ v: h[key], d: new Date(h.at).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }) }));
+  return (
+    <Section title={<span className="flex items-center gap-2"><ResIcon game={gameId} k={key} size={20} /> Évolution des {label.toLowerCase()}</span>} testid="currency-history-section">
+      {data.length < 2 ? <Empty testid="currency-history-empty">La courbe apparaît après deux jours d'enregistrement de vos {label.toLowerCase()} ({data.length} point{data.length > 1 ? "s" : ""}).</Empty>
+        : <HistoryChart data={data} dataKey="v" name={label} id={`gc-${gameId}`} testid="currency-history-chart" />}
+    </Section>
+  );
+}
+
 function History({ gs }) {
   const data = gs.history.map((h) => ({ ...h, d: new Date(h.at).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }) }));
   return (
@@ -197,7 +228,7 @@ function History({ gs }) {
 export default function ResourcesTab(props) {
   return (
     <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
-      <div className="xl:col-span-2 space-y-5"><ResourceCards {...props} /><History {...props} /></div>
+      <div className="xl:col-span-2 space-y-5"><ResourceCards {...props} /><History {...props} /><CurrencyHistory {...props} /></div>
       <div className="space-y-5"><PityEditor {...props} /><SyncPanel {...props} /></div>
     </div>
   );

@@ -123,7 +123,7 @@ export function applyDb(g, db) {
   }
 }
 
-export const SCHEMA = { genshin: 2, hsr: 3, p5x: 1, zzz: 1, wuwa: 1 };
+export const SCHEMA = { genshin: 2, hsr: 3, p5x: 2, zzz: 1, wuwa: 2 };
 
 export const SOURCES = {
   genshin: {
@@ -209,7 +209,8 @@ SOURCES.p5x = {
       if (!start && prev) { const gap = prev.days || (parseFloat(r.version) >= 4 ? rules.afterV4 : rules.beforeV4); start = addDays(prev.start, gap); est = true; }
       if (!start) continue;
       if (launch) { out.push({ ...standardBanner("p5x", [], start, "lufel.net"), items: list.filter((k) => chars[k]?.rarity === 5 || !chars[k]).map(item) }); continue; }
-      out.push({ id: `p5x-${r.version}-${list.join("+")}`, name: `Version ${r.version}`, type: "char", version: r.version, start, end: "", status: est ? "estimation" : "officiel", dateEstimated: est, source: "lufel.net", items: list.map(item) });
+      const ver = String(r.version).replace(/\(.*\)/, "").trim();
+      out.push({ id: `p5x-${r.version}-${list.join("+")}`, name: `Version ${ver}`, type: "char", version: ver, start, end: r.days > 0 ? addDays(start, r.days - 1) : "", status: est ? "estimation" : "officiel", dateEstimated: est, source: "lufel.net", items: list.map(item) });
       prev = { start, days: r.days };
     }
     const dated = out.filter((b) => b.start && !b.permanent).sort((a, b) => a.start.localeCompare(b.start));
@@ -246,13 +247,49 @@ SOURCES.zzz = {
   },
 };
 
+// WuWa Wiki "Banner History" page: every limited banner since 1.0 (dates without time, server clock)
+const MONTHS = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
+function wwRange(txt) {
+  const [a, b] = (txt || "").replace(/&#8211;|&ndash;/g, "–").split(/\s+[–-]\s+/);
+  const p = (x) => { const m = /([A-Z][a-z]{2})\s+(\d+)(?:,\s*(\d{4}))?/.exec(x || ""); return m ? { m: MONTHS[m[1]], d: +m[2], y: m[3] ? +m[3] : null } : null; };
+  const s = p(a), e = p(b);
+  if (!s || !e || !e.y) return null;
+  const sy = s.y || (s.m > e.m ? e.y - 1 : e.y);
+  const f = (y, m, d) => `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  return [f(sy, s.m, s.d), f(e.y, e.m, e.d)];
+}
+const unesc = (x) => x.replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/&quot;/g, '"').trim();
+export function parseWuwaHistory(html) {
+  const out = [];
+  for (const v of html.split('<details class="bh-v"').slice(1)) {
+    const ver = (/class="bh-vn">([^<]+)</.exec(v) || [])[1];
+    v.split('<div class="bh-p">').slice(1).forEach((p, k) => {
+      const range = wwRange((/class="bh-pdates">([^<]+)</.exec(p) || [])[1]);
+      if (!ver || !range) return;
+      const [head, list = ""] = p.split('<ul class="bh-banners">');
+      const four = [...head.matchAll(/href="\/characters\/([^/]+)\/" data-tip="([^"]+)"/g)].map((m) => ({ id: m[1], name: unesc(m[2]), rarity: 4, kind: "char", img: `${WW}/assets/characters/${m[1]}/circle-sm.webp` }));
+      for (const b of list.split('<li class="bh-b"').slice(1)) {
+        const c = /class="bh-bnm" href="\/characters\/([^/]+)\/">([^<]+)</.exec(b);
+        if (!c) continue;
+        const title = unesc((/class="bh-btitle">([^<]+)</.exec(b) || [])[1] || c[2]);
+        const base = { version: ver, phase: k, start: range[0], end: range[1], status: "officiel", dateEstimated: false, source: "WuWa Wiki" };
+        out.push({ ...base, id: `ww-h-${ver}-${k}-${c[1]}`, name: title, type: "char", items: [{ id: c[1], name: unesc(c[2]), rarity: 5, kind: "char", img: `${WW}/assets/characters/${c[1]}/circle-sm.webp` }, ...four] });
+        const w = /\/assets\/game\/weapon\/(\d+)-sm\.webp[\s\S]*?Rate-up weapon<\/span>([^<]+)</.exec(b);
+        if (w) out.push({ ...base, id: `ww-hw-${ver}-${k}-${c[1]}`, name: `${unesc(w[2])} (arme)`, type: "weapon", items: [{ id: w[1], name: unesc(w[2]), rarity: 5, kind: "weapon", img: `${WW}/assets/game/weapon/${w[1]}-sm.webp` }] });
+      }
+    });
+  }
+  return out;
+}
+
 // WuWa: WuWa Wiki open API (current + announced banners, times from official notices; kept forever once seen)
 const WW = "https://wuwawiki.com";
 SOURCES.wuwa = {
   label: "WuWa Wiki (communautaire, horaires des annonces officielles Kuro Games)",
-  urls: { banners: `${WW}/api/v1/banners.json` },
+  urls: { banners: `${WW}/api/v1/banners.json`, history: `${WW}/banners/history/` },
   async load(fetchText) {
-    const j = JSON.parse(await fetchText(this.urls.banners));
+    const [j, hist] = await Promise.all([fetchText(this.urls.banners).then(JSON.parse), fetchText(this.urls.history).then(parseWuwaHistory).catch(() => [])]);
+    const wimg = Object.fromEntries(hist.flatMap((b) => b.items.filter((i) => i.kind === "weapon" && i.img).map((i) => [norm(i.name), i.img])));
     const img = (slug) => (slug ? `${WW}/assets/characters/${slug}/circle-sm.webp` : undefined);
     const ch = (x, rarity) => ({ id: x.slug || x.name.toLowerCase().replace(/\W+/g, "_"), name: x.name, rarity, kind: "char", ...(x.slug ? { img: img(x.slug) } : {}) });
     const out = [];
@@ -260,8 +297,11 @@ SOURCES.wuwa = {
       if (!b.start_utc || !(b.featured_5star || []).length) continue;
       const base = { version: b.version, phase: (b.phase || 1) - 1, start: b.start_utc, end: b.end_utc || "", status: "officiel", dateEstimated: false, source: "WuWa Wiki" };
       out.push({ ...base, id: `ww-${b.id}`, name: b.name || `Version ${b.version}`, type: "char", items: [...b.featured_5star.map((x) => ch(x, 5)), ...(b.featured_4star || []).map((x) => ch(x, 4))] });
-      if (b.featured_weapon_5star?.name) out.push({ ...base, id: `ww-w-${b.id}`, name: `${b.featured_weapon_5star.name} (arme)`, type: "weapon", items: [{ id: b.featured_weapon_5star.name.toLowerCase().replace(/\W+/g, "_"), name: b.featured_weapon_5star.name, rarity: 5, kind: "weapon" }] });
+      const wn = b.featured_weapon_5star?.name;
+      if (wn) out.push({ ...base, id: `ww-w-${b.id}`, name: `${wn} (arme)`, type: "weapon", items: [{ id: wn.toLowerCase().replace(/\W+/g, "_"), name: wn, rarity: 5, kind: "weapon", ...(wimg[norm(wn)] ? { img: wimg[norm(wn)] } : {}) }] });
     }
+    // past banners (history page): kept unless the API already has the same banner
+    for (const h of hist) if (!out.some((b) => b.type === h.type && b.start.slice(0, 10) === h.start && b.items.some((i) => sameItem(i.name, h.items[0].name)))) out.push(h);
     const std = j.standard_banner?.five_star || [];
     if (std.length) out.push({ ...standardBanner("wuwa", [], STANDARD.wuwa.start, "WuWa Wiki"), items: std.map((x) => ch(x, 5)) });
     if (!out.length) throw new Error("Source WuWa vide ou illisible");

@@ -114,6 +114,15 @@ export function toggleDaily(s, gameId, taskId, value) {
     g.resources[c.key] = Math.max(0, (g.resources[c.key] || 0) - c.amount);
     delete credited[taskId];
   }
+  recordHistory(g);
+}
+
+// one history point per day (the last value of the day wins)
+export function recordHistory(g) {
+  const snap = snapshot(g);
+  const last = g.history[g.history.length - 1];
+  if (last && new Date(last.at).toDateString() === new Date(snap.at).toDateString()) g.history[g.history.length - 1] = snap;
+  else g.history.push(snap);
 }
 
 export function snapshot(gs, game) {

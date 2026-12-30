@@ -16,7 +16,8 @@ const ALLOWED = [/\.hoyoverse\.com$/, /\.mihoyo\.com$/, /^raw\.githubusercontent
 ipcMain.handle("fetch-text", async (_e, url, json) => {
   const u = new URL(url);
   if (u.protocol !== "https:" || !ALLOWED.some((r) => r.test(u.hostname))) throw new Error("Domaine non autorisé");
-  const res = await net.fetch(url, json ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(json), signal: AbortSignal.timeout(15000) } : { signal: AbortSignal.timeout(15000) });
+  const signal = AbortSignal.timeout(u.hostname === "p5x.iant.kr" ? 300000 : 15000); // the P5X history service can take minutes
+  const res = await net.fetch(url, json ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(json), signal } : { signal });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.text();
 });

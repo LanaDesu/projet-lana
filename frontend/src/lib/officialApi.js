@@ -43,7 +43,7 @@ async function fetchP5x(link) {
   try { u = new URL(link.trim()); } catch { throw new Error("Lien invalide"); }
   if (!P5X_DOMAINS.includes(u.hostname)) throw new Error("Ce lien ne provient pas d'un serveur P5X connu");
   let json;
-  try { json = JSON.parse(await getText(`${P5X_SERVICE}?url=${encodeURIComponent(u.href)}&translate=true`)); }
+  try { json = JSON.parse(await getText(`${P5X_SERVICE}?url=${encodeURIComponent(u.href)}&translate=true`, undefined, 300000)); }
   catch (e) { throw new Error(/JSON/.test(e.message) ? "Réponse illisible : lien expiré ? Rouvrez l'historique dans le jeu" : e.message); }
   if (!json?.data && (json?.msg || json?.status)) throw new Error(`P5X : ${json.msg || "lien refusé"} — rouvrez l'historique dans le jeu puis recopiez le lien`);
   return parseP5xPayload(json);

@@ -25,7 +25,7 @@ export default function WishHistory({ gameId, gs }) {
   const wishes = gs.wishes || [];
   const [type, setType] = useState("all");
   const [shown, setShown] = useState(40);
-  if (!wishes.length) return <Empty testid="wishes-empty">Aucun vœu enregistré. Importez votre historique (UIGF / SRGF) depuis l'onglet Ressources › Synchronisation. {gameId === "p5x" && "Aucun format compatible connu pour P5X."}</Empty>;
+  if (!wishes.length) return <Empty testid="wishes-empty">Aucun vœu enregistré. {gameId === "p5x" ? "Synchronisez via le lien d'historique ou importez l'export JSON de lufel.net" : "Synchronisez ou importez votre historique"} depuis l'onglet Ressources › Synchronisation.</Empty>;
   const stats = wishStats(wishes, gameId);
   const rows = perBanner(gs, wishes).filter((r) => type === "all" || r.type === type);
   const recentAll = [...wishes].reverse().filter((w) => type === "all" || w.type === type);

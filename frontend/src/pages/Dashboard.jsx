@@ -1,7 +1,8 @@
 import { Link } from "react-router-dom";
 import { CalendarClock, CheckCircle2, Circle, Target, TrendingUp } from "lucide-react";
 import { GAMES } from "@/lib/games";
-import { useStore, toggleDaily, visibleTasks, dailyReward } from "@/lib/store";
+import { useStore, toggleDaily, visibleTasks, dailyReward, recordHistory } from "@/lib/store";
+import { Compare } from "@/components/Compare";
 import { project, daysUntil, fmtDate } from "@/lib/forecast";
 import { nextReset, fmtCountdown } from "@/lib/reset";
 import { goalCalc } from "@/lib/goals";
@@ -18,7 +19,7 @@ function Wallet({ id, gs }) {
   const { update } = useStore();
   const main = gs.resourceDefs.find((d) => d.kind === "currency");
   const defs = gs.resourceDefs.filter((d) => d === main || d.kind === "ticket" || (d.kind === "info" && !d.custom));
-  const set = (key, v) => update((s) => { const g = s.games[id]; g.resources[key] = v; g.lastSync = { method: "saisie manuelle", at: new Date().toISOString() }; });
+  const set = (key, v) => update((s) => { const g = s.games[id]; g.resources[key] = v; g.lastSync = { method: "saisie manuelle", at: new Date().toISOString() }; recordHistory(g); });
   return (
     <div className="mt-5 space-y-1.5" data-testid={`dash-wallet-${id}`}>
       <div className="label">Portefeuille</div>
@@ -114,6 +115,7 @@ export default function Dashboard() {
         )}
       </header>
       <Countdowns state={state} />
+      <Compare state={state} ids={ids} />
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 stagger">{ids.map((id) => <GameCard key={id} id={id} />)}</div>
       <div className="grid grid-cols-1 xl:grid-cols-5 gap-5">
         <Section title={<span className="flex items-center gap-2"><Target size={18} /> Objectifs actuels</span>} className="xl:col-span-3" testid="dash-goals">

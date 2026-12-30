@@ -111,7 +111,7 @@ async def relay(body: RelayIn):
     if u.scheme != "https" or not u.hostname or not RELAY_HOSTS.search(u.hostname):
         raise HTTPException(400, "Domaine non autorisé")
     try:
-        async with httpx.AsyncClient(timeout=20, follow_redirects=False) as c:
+        async with httpx.AsyncClient(timeout=280 if u.hostname == "p5x.iant.kr" else 20, follow_redirects=False) as c:
             h = {"User-Agent": "GachaDesk/1.0", "Accept": "application/json"}
             r = await (c.post(body.url, json=body.json_body, headers=h) if body.json_body is not None else c.get(body.url, headers=h))
     except httpx.HTTPError:
