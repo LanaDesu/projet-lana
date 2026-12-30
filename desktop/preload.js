@@ -13,6 +13,12 @@ contextBridge.exposeInMainWorld("gachadesk", {
     roles: () => ipcRenderer.invoke("hoyolab-roles"),
     characters: (game, uid, server) => ipcRenderer.invoke("hoyolab-characters", game, uid, server),
   },
+  kuro: {
+    status: () => ipcRenderer.invoke("kuro-status"),
+    login: (email, password) => ipcRenderer.invoke("kuro-login", email, password),
+    profile: () => ipcRenderer.invoke("kuro-profile"),
+    logout: () => ipcRenderer.invoke("kuro-logout"),
+  },
   steam: {
     login: () => ipcRenderer.invoke("steam-login"),
     profile: (id) => ipcRenderer.invoke("steam-profile", id),

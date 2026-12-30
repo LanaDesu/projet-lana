@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, nativeImage, shell, ipcMain, net, session, Notification } = require("electron");
+const { app, BrowserWindow, Tray, Menu, nativeImage, shell, ipcMain, net, session, Notification, safeStorage } = require("electron");
 const { autoUpdater } = require("electron-updater");
 const crypto = require("crypto");
 const path = require("path");
@@ -184,6 +184,82 @@ ipcMain.handle("hoyolab-characters", async (_e, game, uid, server) => {
   return (j.data?.avatar_list || []).map((c) => ({ name: c.name, rarity: c.rarity, level: c.level, cons: c.rank, element: c.element, img: c.icon, weapon: c.equip ? { name: c.equip.name, level: c.equip.level, rank: c.equip.rank } : null }));
 });
 
+
+// ---- Kuro Games account (WuWa global): same SDK calls as the launcher (community-documented, kuro.py).
+// The password is only sent to Kuro and never stored; only the encrypted auto-login token is kept.
+const KURO = { sdk: "https://sdkapi.kurogame-service.com/sdkcom/v2", launcher: "https://pc-launcher-sdk-api.kurogame.net/game", key: "32gh5r0p35ullmxrzzwk40ly", client: "7rxmydkibzzsf12om5asjnoo", captcha: "1f4565ff7acc97b1a2fc97b921743aa4" };
+const kuroFile = () => path.join(app.getPath("userData"), "kuro.bin");
+const kuroDevice = () => { const f = path.join(app.getPath("userData"), "kuro-device.txt"); let d = read(f).trim(); if (!d) { d = crypto.randomUUID().toUpperCase(); fs.writeFileSync(f, d); } return d; };
+const kuroSave = (t) => fs.writeFileSync(kuroFile(), safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(t) : Buffer.from(t));
+const kuroToken = () => { try { const b = fs.readFileSync(kuroFile()); return safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(b) : b.toString(); } catch { return null; } };
+function kuroSign(m) {
+  const str = Object.keys(m).sort().filter((k) => k !== "sign" && m[k] != null).map((k) => `${k}=${m[k]}&`).join("") + KURO.key;
+  const b = crypto.createHash("md5").update(str).digest("hex").split("");
+  [[1, 13], [5, 17], [7, 23]].forEach(([i, j]) => { [b[i], b[j]] = [b[j], b[i]]; });
+  return b.join("");
+}
+function kuroPwd(pw) {
+  const p = Buffer.from(pw, "utf8").toString("base64").split("");
+  for (const start of [0, 1]) for (let i = start; i < p.length; i += 4) { if (i + 2 < p.length) [p[i], p[i + 2]] = [p[i + 2], p[i]]; if (i + 6 >= p.length) break; }
+  return p.join("");
+}
+async function kuroPost(url, data, sign = true) {
+  if (sign) data.sign = kuroSign(data);
+  const res = await net.fetch(url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(data).toString(), signal: AbortSignal.timeout(20000) });
+  return res.json();
+}
+const kuroErr = (r) => new Error(`Kuro : ${r.error_description || r.msg || r.message || r.codes || r.code}`);
+// Geetest v4 captcha shown in a window when Kuro asks for it (code 41000)
+const kuroCaptcha = () => new Promise((resolve) => {
+  const w = new BrowserWindow({ width: 420, height: 560, parent: win, modal: true, title: "Vérification Kuro", autoHideMenuBar: true, icon: ICON, webPreferences: { contextIsolation: true, sandbox: true } });
+  const html = `<!doctype html><meta name="referrer" content="no-referrer"><body style="background:#111;color:#ddd;font-family:sans-serif"><p>Vérification demandée par Kuro Games…</p><script src="https://static.geetest.com/v4/gt4.js"></script><script>initGeetest4({captchaId:"${KURO.captcha}",product:"bind",language:"fra"},(c)=>{c.onReady(()=>c.showCaptcha());c.onSuccess(()=>{document.title="OK:"+JSON.stringify(c.getValidate())});c.onClose(()=>{document.title="CANCEL"})})</script>`;
+  let done = false;
+  w.on("page-title-updated", (_e, t) => { if (t.startsWith("OK:") || t === "CANCEL") { done = true; w.close(); resolve(t === "CANCEL" ? null : JSON.parse(t.slice(3))); } });
+  w.on("closed", () => { if (!done) resolve(null); });
+  w.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`, { baseURLForDataURL: "https://localhost/" });
+});
+async function kuroCodeToProfile(code) {
+  const device = kuroDevice();
+  const tok = await kuroPost(`${KURO.sdk}/auth/getToken.lg`, { client_id: KURO.client, deviceNum: device, client_secret: KURO.key, code, productId: "A1725", projectId: "G153", redirect_uri: 1, grant_type: "authorization_code" });
+  if (!tok.access_token) throw kuroErr(tok);
+  const oa = await kuroPost(`${KURO.sdk}/user/oauth/code/generate.lg`, { client_id: KURO.client, deviceNum: device, client_secret: KURO.key, access_token: tok.access_token, productId: "A1725", projectId: "G153", redirect_uri: 1, scope: "launcher" }, false);
+  if (!oa.oauthCode) throw kuroErr(oa);
+  for (let k = 0; k < 3; k++) {
+    const r = await (await net.fetch(`${KURO.launcher}/queryPlayerInfo`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ oauthCode: oa.oauthCode }), signal: AbortSignal.timeout(20000) })).json();
+    if (r.code === 1005) continue;
+    if (r.code !== 0) throw kuroErr(r);
+    return Object.entries(r.data || {}).map(([region, v]) => { const p = typeof v === "string" ? JSON.parse(v) : v; return { uid: String(p.roleId), nickname: p.roleName, level: p.level, region }; });
+  }
+  throw new Error("Kuro : serveur occupé, réessayez");
+}
+function kuroLoginResult(r) {
+  if (r.codes !== 0 && r.codes != null) throw kuroErr(r);
+  const auto = r.autoToken || r.auto_token;
+  if (auto) kuroSave(auto);
+  return r.code;
+}
+ipcMain.handle("kuro-status", () => !!kuroToken());
+ipcMain.handle("kuro-logout", () => { fs.rmSync(kuroFile(), { force: true }); return true; });
+ipcMain.handle("kuro-login", async (_e, email, password) => {
+  if (!email || !password) throw new Error("E-mail et mot de passe requis");
+  const data = () => ({ __e__: 1, email, client_id: KURO.client, deviceNum: kuroDevice(), password: kuroPwd(password), platform: "PC", productId: "A1730", productKey: "5c063821193f41e09f1c4fdd7567dda3", projectId: "G153", redirect_uri: 1, response_type: "code", sdkVersion: "2.6.0h", channelId: "240" });
+  let r = await kuroPost(`${KURO.sdk}/login/emailPwd.lg`, data());
+  if (r.codes === 41000) {
+    const v = await kuroCaptcha();
+    if (!v) throw new Error("Vérification annulée");
+    const d = data(); d.sign = kuroSign(d);
+    Object.assign(d, { geetestCaptchaOutput: v.captcha_output, geetestGenTime: v.gen_time, geetestLotNumber: v.lot_number, geetestPassToken: v.pass_token });
+    r = await kuroPost(`${KURO.sdk}/login/emailPwd.lg`, d, false);
+  }
+  return kuroCodeToProfile(kuroLoginResult(r));
+});
+ipcMain.handle("kuro-profile", async () => {
+  const t = kuroToken();
+  if (!t) throw new Error("Compte Kuro non lié");
+  const r = await kuroPost(`${KURO.sdk}/login/auto.lg`, { token: t, client_id: KURO.client, deviceNum: kuroDevice(), sdkVersion: "2.6.0h", productId: "A1730", projectId: "G153", redirect_uri: 1, response_type: "code", channelId: "171" });
+  if (r.codes !== 0 && r.codes != null) { fs.rmSync(kuroFile(), { force: true }); throw new Error("Session Kuro expirée : reconnectez-vous"); }
+  return kuroCodeToProfile(kuroLoginResult(r));
+});
 
 // ---- Steam: official OpenID sign-in (SteamID only) + public profile; P5X UID/level are not exposed by Steam ----
 const STEAM_RETURN = "https://gachadesk.local/steam-return";
