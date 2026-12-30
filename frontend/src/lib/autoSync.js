@@ -110,6 +110,7 @@ export function useAutoSync() {
         if (acc?.uid && canFetchProfile(id) && (!acc.at || new Date(acc.at).toDateString() !== today())) refreshProfile(id, () => ref.current, update).catch(() => {});
       }
       for (const id of s.settings.enabledGames) {
+        if (GAMES[id].noHistory) continue;
         const a = s.games[id].autoSync;
         if (!isDesktop() && !s.games[id].historyLink) continue;
         if (!a || !a.ok || new Date(a.at).toDateString() !== today()) sync(id, false);

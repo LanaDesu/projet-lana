@@ -22,7 +22,7 @@ const TABS = [
   { id: "dailies", label: "Missions & rappels", C: DailiesTab, I: ListChecks },
 ];
 
-const CREDIT = { genshin: "© HoYoverse — genshin.hoyoverse.com", hsr: "© HoYoverse — hsr.hoyoverse.com", zzz: "© HoYoverse — zenless.hoyoverse.com (App Store / annonces officielles)", wuwa: "© Kuro Games — wutheringwaves.kurogames.com (Steam / App Store)", p5x: "© SEGA / ATLUS / Perfect World — persona5x.com" };
+const CREDIT = { genshin: "© HoYoverse — genshin.hoyoverse.com", hsr: "© HoYoverse — hsr.hoyoverse.com", zzz: "© HoYoverse — zenless.hoyoverse.com (App Store / annonces officielles)", wuwa: "© Kuro Games — wutheringwaves.kurogames.com (Steam / App Store)", p5x: "© SEGA / ATLUS / Perfect World — persona5x.com", tlw: "© Team Shanghai Alice / GOOD SMILE COMPANY / NextNinja — touhoulostword.com (App Store) · unités : touhoulostword.wiki.gg" };
 
 export default function GamePage() {
   const { gameId } = useParams();

@@ -200,6 +200,39 @@ export const GAMES = {
       { id: "waveplates", label: "Plaques d'onde dépensées" },
     ],
   },
+  tlw: {
+    id: "tlw",
+    name: "Touhou LostWord",
+    short: "TLW",
+    accent: "#E8384F",
+    accent2: "#F5C542",
+    tagline: "Gensokyo",
+    pullCost: 30,
+    currencyKey: "god_crystals",
+    patchDays: 30,
+    resetTime: "00:00",
+    energy: { label: "Endurance", max: 0, perDay: 0, unverified: true },
+    apiStatus: "Aucune API de compte ni d'historique : gestion manuelle.",
+    unverified: true,
+    noHistory: true,
+    resources: [
+      { key: "god_crystals", label: "Cristaux divins", kind: "currency", note: "30 par prière limitée" },
+      { key: "seal_crystals", label: "Cristaux de sceau", kind: "info", note: "Prière permanente : 5 + 1 500 pièces" },
+      { key: "ema", label: "Ema d'échange", kind: "info", note: "Choix d'une unité ou carte" },
+      { key: "fortune_dust", label: "Poussière de fortune", kind: "info" },
+    ],
+    banners: [
+      { key: "char", label: "Prière limitée (Festival)", base: 0, softStart: 150, softInc: 0, hard: 150, winRate: 1, verified: false, note: "Seul l'échange est certain : 150 prières (Festival), 250 (Ultra Festival), 350 (EX / Relic / Genic), 400 (Epic / PH). Taux réels non modélisés." },
+    ],
+    income: [
+      { id: "daily", label: "Récompenses quotidiennes (à renseigner)", amount: 0, unit: "currency", period: "day", tier: "base", enabled: true },
+      { id: "events", label: "Événements (à renseigner)", amount: 0, unit: "currency", period: "month", tier: "normal", enabled: true },
+    ],
+    dailies: [
+      { id: "login", label: "Connexion quotidienne" },
+      { id: "errands", label: "Missions quotidiennes (errands)" },
+    ],
+  },
 };
 
 export const GAME_IDS = Object.keys(GAMES);

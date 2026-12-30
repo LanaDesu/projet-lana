@@ -12,7 +12,7 @@ const ICON = path.join(__dirname, "assets", "icon.png");
 app.setAppUserModelId("app.gachadesk.desktop");
 
 // Main-process fetch (no CORS) restricted to official gacha APIs and public data sources.
-const ALLOWED = [/\.hoyoverse\.com$/, /\.mihoyo\.com$/, /^raw\.githubusercontent\.com$/, /^paimon\.moe$/, /^lufel\.net$/, /^p5x\.iant\.kr$/, /^enka\.network$/, /^wuwawiki\.com$/, /^gmserver-api\.aki-game2\.(net|com)$/];
+const ALLOWED = [/\.hoyoverse\.com$/, /\.mihoyo\.com$/, /^raw\.githubusercontent\.com$/, /^paimon\.moe$/, /^lufel\.net$/, /^p5x\.iant\.kr$/, /^enka\.network$/, /^wuwawiki\.com$/, /^touhoulostword\.wiki\.gg$/, /^gmserver-api\.aki-game2\.(net|com)$/];
 ipcMain.handle("fetch-text", async (_e, url, json) => {
   const u = new URL(url);
   if (u.protocol !== "https:" || !ALLOWED.some((r) => r.test(u.hostname))) throw new Error("Domaine non autorisé");

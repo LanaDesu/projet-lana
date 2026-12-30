@@ -123,7 +123,7 @@ export function applyDb(g, db) {
   }
 }
 
-export const SCHEMA = { genshin: 2, hsr: 3, p5x: 3, zzz: 1, wuwa: 4 };
+export const SCHEMA = { genshin: 2, hsr: 3, p5x: 3, zzz: 1, wuwa: 4, tlw: 1 };
 
 export const SOURCES = {
   genshin: {
@@ -243,6 +243,27 @@ SOURCES.zzz = {
         items: [...five.map((n) => item(n, 5, kind)), ...(b.featured_four_stars_en || []).map((n) => item(n, 4, kind))] });
     }
     out.push({ ...standardBanner("zzz", STANDARD.zzz.items, STANDARD.zzz.start, "GachaPoint-Data"), items: STANDARD.zzz.items.map((n) => item(n, 5, "char")) });
+    return out;
+  },
+};
+
+// Touhou LostWord: prayer names listed by the TLW Wiki (no dates, no featured units published there)
+SOURCES.tlw = {
+  label: "Touhou LostWord Wiki (wiki.gg, liste sans dates)",
+  urls: { prayers: "https://touhoulostword.wiki.gg/api.php?action=parse&page=Prayer&prop=wikitext&format=json&origin=*" },
+  async load(fetchText) {
+    const t = JSON.parse(await fetchText(this.urls.prayers)).parse?.wikitext?.["*"] || "";
+    const lim = t.split(/===\s*Limited Time Prayers\s*===/)[1] || "";
+    const out = [];
+    let cls = "";
+    for (const line of lim.split("\n")) {
+      const h = /^====\s*(.+?)\s*====/.exec(line);
+      if (h) { cls = h[1]; continue; }
+      const m = /^\*\s*\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/.exec(line);
+      if (!m) continue;
+      const name = (m[2] || m[1]).trim();
+      out.push({ id: `tlw-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, name, type: "char", category: cls, start: "", end: "", status: "officiel", dateEstimated: false, source: "Touhou LostWord Wiki", items: [] });
+    }
     return out;
   },
 };

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useMedia, mediaKey } from "@/lib/media";
 import { hsrCharByName, HSR_RES } from "@/lib/hsrPack";
 import { p5xKr, itemImg } from "@/lib/bannerData";
+import { CHARACTERS as TLW } from "@/data/tlw";
 
 export const officialIcon = (id) => `${process.env.PUBLIC_URL}/official/${id}-icon.png`;
 export const officialBg = (id) => `${process.env.PUBLIC_URL}/official/${id}-bg.jpg`;
@@ -34,10 +35,12 @@ export function GameBackground({ id, opacity }) {
 }
 
 // community-hosted official artwork (opt-in): paimon.moe for Genshin, StarRailRes for HSR
+const TLW_IMG = new Map(TLW.filter((c) => c.img).map((c) => [c.name, c.img]));
 export function remoteArt(game, name, kind = "characters") {
   if (game === "genshin") return `https://paimon.moe/images/${kind}/${(name || "").toLowerCase().replace(/'/g, "").replace(/\W+/g, "_")}.png`;
   if (game === "hsr") { const c = hsrCharByName(name); return c?.icon ? `${HSR_RES}/${c.icon}` : null; }
   if (game === "zzz" || game === "wuwa") return itemImg(game, name);
+  if (game === "tlw") return TLW_IMG.get(name) || null;
   if (game === "p5x") { const kr = p5xKr(name); return kr ? `https://lufel.net/assets/img/character-half/${encodeURIComponent(kr)}.webp` : null; }
   return null;
 }

@@ -30,6 +30,10 @@ export async function syncAccount(id, state, update) {
     saveSteam(update, await steamApi().profile(st.steamid));
     return "Profil Steam relu (UID et niveau P5X non fournis par Steam)";
   }
+  if (id === "tlw") {
+    if (state.games.tlw.account?.uid) return "Saisie manuelle (aucune API de compte Touhou LostWord)";
+    throw new Error("Aucune API de compte : saisissez pseudo, ID et niveau (crayon)");
+  }
   if (id === "wuwa") {
     if (kuroApi() && (await kuroApi().status())) {
       const roles = saveKuro(update, await kuroApi().profile());

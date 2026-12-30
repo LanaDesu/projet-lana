@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Search, Star, Plus } from "lucide-react";
 import { GAMES } from "@/lib/games";
 import { useStore } from "@/lib/store";
+import { DATA } from "@/lib/planner";
 import { allBanners, phaseOf, sameItem } from "@/lib/bannerData";
 import { addGoalFromItem, findGoal } from "@/lib/goalOps";
 import { fmtDate } from "@/lib/forecast";
@@ -25,6 +26,7 @@ function useCatalog(state) {
         if (!b.permanent && (ph === "current" || ph === "upcoming") && (!cur.next || b.start < cur.next.start)) cur.next = b;
         seen.set(i.name, cur);
       }
+      if (GAMES[g].noHistory) for (const c of DATA[g].CHARACTERS) if (!seen.has(c.name)) seen.set(c.name, { game: g, name: c.name, rarity: c.rarity, kind: "char", img: c.img, next: null });
       out.push(...seen.values());
     }
     return out;

@@ -229,7 +229,9 @@ export default function ResourcesTab(props) {
   return (
     <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
       <div className="xl:col-span-2 space-y-5"><ResourceCards {...props} /><History {...props} /><CurrencyHistory {...props} /></div>
-      <div className="space-y-5"><PityEditor {...props} /><SyncPanel {...props} /></div>
+      <div className="space-y-5">{GAMES[props.gameId].noHistory
+        ? <Section title="Invocations" testid="no-history-section"><Empty testid="no-history-note">Touhou LostWord ne propose aucune API ni export d'historique de prières : le suivi automatique des tirages et de la pity n'est pas disponible. Les objectifs se calculent sur l'échange garanti (150 prières en Festival).</Empty></Section>
+        : <><PityEditor {...props} /><SyncPanel {...props} /></>}</div>
     </div>
   );
 }

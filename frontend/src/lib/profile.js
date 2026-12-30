@@ -5,7 +5,7 @@ const URLS = {
   hsr: (uid) => `https://enka.network/api/hsr/uid/${uid}?info`,
   zzz: (uid) => `https://enka.network/api/zzz/uid/${uid}`,
 };
-export const LEVEL_LABEL = { genshin: "Rang d'aventure", hsr: "Niveau de Pionnier", p5x: "Niveau", zzz: "Niveau d'Inter-Nœud", wuwa: "Niveau d'Union" };
+export const LEVEL_LABEL = { genshin: "Rang d'aventure", hsr: "Niveau de Pionnier", p5x: "Niveau", zzz: "Niveau d'Inter-Nœud", wuwa: "Niveau d'Union", tlw: "Niveau" };
 export const WORLD_LABEL = { genshin: "Niveau du monde", hsr: "Niveau d'équilibre" };
 export const canFetchProfile = (gameId) => !!URLS[gameId];
 
