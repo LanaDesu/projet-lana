@@ -1,12 +1,37 @@
-import { parseWishFile, parseP5xPayload } from "@/lib/importers";
-import { getText } from "@/lib/net";
+import { parseWishFile, parseP5xPayload, parseWuwaRecords } from "@/lib/importers";
+import { getText, postJson } from "@/lib/net";
 
 // Official in-game gacha history endpoints (same method as paimon.moe / Star Rail Station): the game generates
 // a temporary link (authkey) when the wish history is opened. Read-only, no password.
 const CFG = {
   genshin: { host: "https://public-operation-hk4e-sg.hoyoverse.com/gacha_info/api/getGachaLog", types: ["100", "200", "301", "302", "500"] },
   hsr: { host: "https://public-operation-hkrpg-sg.hoyoverse.com/common/gacha_record/api/getGachaLog", types: ["1", "2", "11", "12"] },
+  zzz: { host: "https://public-operation-nap-sg.hoyoverse.com/common/gacha_record/api/getGachaLog", types: ["1", "2", "3", "5", "102", "103"], typeParam: "real_gacha_type" },
 };
+const BIZ = { genshin: "hk4e_", hsr: "hkrpg_", zzz: "nap_" };
+const GAME_NAME = { hk4e_: "Genshin Impact", hkrpg_: "Star Rail", nap_: "Zenless Zone Zero" };
+
+// WuWa: the game's convene page link (svr_id, player_id, record_id, resources_id) is read by Kuro's official record API
+const WUWA_PAGE = /^aki-gm-resources(-oversea)?\.aki-game\.(net|com)$/;
+async function fetchWuwa(link, onProgress) {
+  let u;
+  try { u = new URL(link.trim()); } catch { throw new Error("Lien invalide"); }
+  if (!WUWA_PAGE.test(u.hostname)) throw new Error("Ce lien ne provient pas de la page d'invocation officielle de Wuthering Waves");
+  const q = new URLSearchParams(u.hash.split("?")[1] || u.search);
+  const p = { playerId: q.get("player_id"), serverId: q.get("svr_id"), recordId: q.get("record_id"), cardPoolId: q.get("resources_id") };
+  if (!p.playerId || !p.recordId || !p.serverId) throw new Error("Lien incomplet : rouvrez l'historique d'invocation dans le jeu puis recopiez le lien");
+  const api = u.hostname.includes("oversea") ? "https://gmserver-api.aki-game2.net/gacha/record/query" : "https://gmserver-api.aki-game2.com/gacha/record/query";
+  const list = [];
+  for (let type = 1; type <= 7; type++) {
+    const res = JSON.parse(await postJson(api, { ...p, cardPoolType: type, languageCode: q.get("lang") || "en" }));
+    if (res.code !== 0) throw new Error(/record|expire|invalid/i.test(res.message || "") ? "Lien expiré : rouvrez l'historique d'invocation dans le jeu" : `Kuro Games : ${res.message || res.code}`);
+    list.push(...(res.data || []).map((r) => ({ ...r, cardPoolType: type })));
+    onProgress?.(list.length, String(type));
+    await sleep(300);
+  }
+  if (!list.length) return [];
+  return parseWuwaRecords(list, { uid: p.playerId });
+}
 // P5X: the game's history page link is resolved through the community service used by lufel.net
 export const P5X_DOMAINS = ["euweb.p5xjpupd.com", "web.p5x-sea.com", "web.p5xjpupd.com", "nsywl-krcard.wmupd.com", "nsywl-gfcard.wmupd.com", "wwwidcweb.p5x.com.tw"];
 const P5X_SERVICE = "https://p5x.iant.kr/gacha/get_records";
@@ -26,6 +51,7 @@ async function fetchP5x(link) {
 
 export async function fetchOfficialHistory(gameId, link, onProgress) {
   if (gameId === "p5x") return fetchP5x(link);
+  if (gameId === "wuwa") return fetchWuwa(link, onProgress);
   const cfg = CFG[gameId];
   if (!cfg) throw new Error("Aucune API d'historique pour ce jeu");
   let u;
@@ -33,19 +59,19 @@ export async function fetchOfficialHistory(gameId, link, onProgress) {
   const q = new URLSearchParams(u.search || u.hash.split("?")[1] || "");
   if (!q.get("authkey")) throw new Error("Le lien ne contient pas d'authkey (ouvrez l'historique des vœux dans le jeu puis réessayez)");
   const biz = q.get("game_biz");
-  if (biz && !biz.startsWith(gameId === "genshin" ? "hk4e_" : "hkrpg_")) throw new Error(`Ce lien est celui de ${gameId === "genshin" ? "Star Rail" : "Genshin Impact"}, pas de ce jeu`);
+  if (biz && !biz.startsWith(BIZ[gameId])) throw new Error(`Ce lien est celui de ${GAME_NAME[Object.keys(GAME_NAME).find((k) => biz.startsWith(k))] || "un autre jeu"}, pas de ce jeu`);
   if (!OFFICIAL_HOST.test(u.hostname)) throw new Error("Ce lien ne provient pas d'un domaine HoYoverse officiel");
   const base = u.pathname.includes("getGachaLog") && OFFICIAL_HOST.test(u.hostname) ? `${u.origin}${u.pathname}` : cfg.host;
   const list = [];
   for (const type of cfg.types) {
     let end = "0";
     for (let page = 1; page < 500; page++) {
-      q.set("gacha_type", type); q.set("page", String(page)); q.set("size", "20"); q.set("end_id", end);
+      q.set(cfg.typeParam || "gacha_type", type); q.set("page", String(page)); q.set("size", "20"); q.set("end_id", end);
       if (gameId === "genshin") q.set("init_type", type);
-      if (!q.get("game_biz")) q.set("game_biz", gameId === "genshin" ? "hk4e_global" : "hkrpg_global");
+      if (!q.get("game_biz")) q.set("game_biz", `${BIZ[gameId]}global`);
       const res = JSON.parse(await getText(`${base}?${q.toString()}`));
       if (res.retcode !== 0) throw new Error(res.retcode === -101 ? "Lien expiré (valable ~24 h) : rouvrez l'historique des vœux dans le jeu" : res.retcode === -100 ? "Lien invalide (authkey incorrecte) : recopiez le lien complet depuis le jeu" : `API : ${res.message}`);
-      const rows = res.data?.list || [];
+      const rows = (res.data?.list || []).map((r) => (cfg.typeParam ? { ...r, real_gacha_type: type } : r));
       list.push(...rows);
       onProgress?.(list.length, type);
       if (rows.length < 20) break;

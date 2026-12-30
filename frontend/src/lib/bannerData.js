@@ -34,6 +34,8 @@ export function parseSamsaraYaml(text) {
 export const STANDARD = {
   genshin: { start: "2020-09-28", items: ["Diluc", "Jean", "Keqing", "Mona", "Qiqi", "Tighnari", "Dehya", "Yumemizuki Mizuki"] },
   hsr: { start: "2023-04-26", items: ["Bailu", "Bronya", "Clara", "Gepard", "Himeko", "Welt", "Yanqing"] },
+  zzz: { start: "2024-07-04", items: ["Grace Howard", "Koleda Belobog", "Nekomiya Mana", "Soldier 11", "Von Lycaon", "Alexandrina Sebastiane"] },
+  wuwa: { start: "2024-05-23", items: ["Verina", "Encore", "Calcharo", "Lingyang", "Jianxin"] },
 };
 const standardBanner = (game, items, start, source) => ({
   id: `${game}-standard`, name: "Bannière permanente", type: "standard", start, end: "", status: "officiel", dateEstimated: false, source, permanent: true,
@@ -121,7 +123,7 @@ export function applyDb(g, db) {
   }
 }
 
-export const SCHEMA = { genshin: 2, hsr: 3, p5x: 1 };
+export const SCHEMA = { genshin: 2, hsr: 3, p5x: 1, zzz: 1, wuwa: 1 };
 
 export const SOURCES = {
   genshin: {
@@ -216,6 +218,57 @@ SOURCES.p5x = {
   },
 };
 
+// ZZZ: GachaPoint-Data (open dataset synced with official HoYoverse news; icons from the game wiki assets)
+const GP = "https://raw.githubusercontent.com/GachaPoint/GachaPoint-Data/main";
+SOURCES.zzz = {
+  label: "GachaPoint-Data (communautaire, vérifié d'après les actualités officielles ZZZ)",
+  urls: { chars: `${GP}/banners_schedule.json`, weapons: `${GP}/weapon_banners.json`, catalog: `${GP}/game_catalog.json` },
+  async load(fetchText) {
+    const [a, w, c] = (await Promise.all([fetchText(this.urls.chars), fetchText(this.urls.weapons), fetchText(this.urls.catalog)])).map((t) => JSON.parse(t));
+    const pick = (j) => (j.games || []).find((x) => x.game_type === 2) || {};
+    const cat = pick(c).items || [];
+    const find = (n) => cat.find((i) => sameItem(i.name_en, n) || (i.aliases || []).some((x) => sameItem(x, n)));
+    const item = (n, rarity, kind) => { const e = find(n); return { id: n.toLowerCase().replace(/\W+/g, "_"), name: n, rarity, kind, ...(e?.icon_path ? { img: `${GP}/${e.icon_path}` } : {}) }; };
+    const out = [];
+    const rows = [...(pick(a).banners || []), ...(pick(w).banners || [])];
+    for (const b of rows) {
+      const type = b.type === "WEAPON" ? "weapon" : "char";
+      const kind = type === "weapon" ? "weapon" : "char";
+      const five = b.featured_five_stars_en || [];
+      if (!five.length || !b.start_date) continue;
+      if (b.type === "COLLAB" && rows.some((x) => x !== b && x.type === "CHARACTER" && x.start_date === b.start_date && five.every((n) => (x.featured_five_stars_en || []).includes(n)))) continue;
+      out.push({ id: `zzz-${b.id}`, name: `Version ${b.version} · phase ${b.phase || 1}`, type, version: b.version, phase: (b.phase || 1) - 1, start: b.start_date, end: b.end_date || "",
+        status: b.verification_status === "verified" ? "officiel" : "leak", dateEstimated: false, source: "GachaPoint-Data",
+        items: [...five.map((n) => item(n, 5, kind)), ...(b.featured_four_stars_en || []).map((n) => item(n, 4, kind))] });
+    }
+    out.push({ ...standardBanner("zzz", STANDARD.zzz.items, STANDARD.zzz.start, "GachaPoint-Data"), items: STANDARD.zzz.items.map((n) => item(n, 5, "char")) });
+    return out;
+  },
+};
+
+// WuWa: WuWa Wiki open API (current + announced banners, times from official notices; kept forever once seen)
+const WW = "https://wuwawiki.com";
+SOURCES.wuwa = {
+  label: "WuWa Wiki (communautaire, horaires des annonces officielles Kuro Games)",
+  urls: { banners: `${WW}/api/v1/banners.json` },
+  async load(fetchText) {
+    const j = JSON.parse(await fetchText(this.urls.banners));
+    const img = (slug) => (slug ? `${WW}/assets/characters/${slug}/circle-sm.webp` : undefined);
+    const ch = (x, rarity) => ({ id: x.slug || x.name.toLowerCase().replace(/\W+/g, "_"), name: x.name, rarity, kind: "char", ...(x.slug ? { img: img(x.slug) } : {}) });
+    const out = [];
+    for (const b of j.banners || []) {
+      if (!b.start_utc || !(b.featured_5star || []).length) continue;
+      const base = { version: b.version, phase: (b.phase || 1) - 1, start: b.start_utc, end: b.end_utc || "", status: "officiel", dateEstimated: false, source: "WuWa Wiki" };
+      out.push({ ...base, id: `ww-${b.id}`, name: b.name || `Version ${b.version}`, type: "char", items: [...b.featured_5star.map((x) => ch(x, 5)), ...(b.featured_4star || []).map((x) => ch(x, 4))] });
+      if (b.featured_weapon_5star?.name) out.push({ ...base, id: `ww-w-${b.id}`, name: `${b.featured_weapon_5star.name} (arme)`, type: "weapon", items: [{ id: b.featured_weapon_5star.name.toLowerCase().replace(/\W+/g, "_"), name: b.featured_weapon_5star.name, rarity: 5, kind: "weapon" }] });
+    }
+    const std = j.standard_banner?.five_star || [];
+    if (std.length) out.push({ ...standardBanner("wuwa", [], STANDARD.wuwa.start, "WuWa Wiki"), items: std.map((x) => ch(x, 5)) });
+    if (!out.length) throw new Error("Source WuWa vide ou illisible");
+    return out;
+  },
+};
+
 export async function fetchBannerDb(gameId) {
   const src = SOURCES[gameId];
   if (!src) throw new Error("Aucune source de données compatible pour ce jeu");
@@ -249,8 +302,14 @@ export const STATUS = {
   estimation: { label: "ESTIMATION", cls: "chip-bad" },
 };
 
+const IMG_SRC = { "GachaPoint-Data": "zzz", "WuWa Wiki": "wuwa" };
+const ITEM_IMG = {};
+export const itemImg = (game, name) => ITEM_IMG[`${game}:${norm(name)}`] || null;
+
 export function allBanners(gs) {
-  if (gs.bannerDb?.banners?.[0]?.source === "lufel.net") registerP5x(gs.bannerDb.banners);
+  const src = gs.bannerDb?.banners?.[0]?.source;
+  if (src === "lufel.net") registerP5x(gs.bannerDb.banners);
+  if (IMG_SRC[src]) { for (const b of gs.bannerDb.banners) for (const i of b.items) if (i.img) ITEM_IMG[`${IMG_SRC[src]}:${norm(i.name)}`] = i.img; }
   return [...(gs.bannerDb?.banners || []), ...gs.banners].sort((a, b) => (a.start || "9999").localeCompare(b.start || "9999"));
 }
 

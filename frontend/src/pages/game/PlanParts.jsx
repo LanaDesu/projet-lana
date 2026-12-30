@@ -17,7 +17,7 @@ export function Checklist({ gameId, gs, plan, items, set }) {
   return (
     <Section title="Fiche de préparation — matériaux" testid="plan-checklist"
       right={<div className="flex gap-2">{tpl && <button className="btn btn-sm" data-testid="load-template-btn" onClick={() => tpl.forEach((t) => addCustom({ ...t, qty: 0, yieldPerRun: 0, energyPerRun: t.energyPerRun || 0 }))}>Charger le modèle de catégories</button>}</div>}>
-      {gameId === "p5x" && <p className="text-xs mb-3" style={{ color: "var(--warn)" }}>Aucune base de données fiable n'existe pour P5X : renseignez les quantités depuis le jeu. Rien n'est inventé.</p>}
+      {!["genshin", "hsr"].includes(gameId) && <p className="text-xs mb-3" style={{ color: "var(--warn)" }}>Aucune base de données fiable n'existe pour ce jeu : renseignez les quantités depuis le jeu. Rien n'est inventé.</p>}
       {gameId === "hsr" && <p className="text-xs mb-3 muted">Coûts calculés automatiquement depuis les données du jeu (StarRailRes). EXP de personnage et cône de lumière non inclus : ajoutez-les si besoin.</p>}
       {items.length === 0 && <Empty testid="checklist-empty">Aucun matériau. {gameId === "genshin" ? "Augmentez vos cibles de niveau ou d'aptitudes." : "Chargez le modèle ou ajoutez vos matériaux."}</Empty>}
       {cats.map((cat) => (

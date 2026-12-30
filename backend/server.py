@@ -1,3 +1,4 @@
+from typing import Optional
 import asyncio
 from contextlib import suppress
 from fastapi import FastAPI, APIRouter, Query
@@ -95,11 +96,12 @@ from fastapi.responses import Response
 
 logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("httpcore").setLevel(logging.WARNING)
-RELAY_HOSTS = re.compile(r"(^|\.)(hoyoverse\.com|mihoyo\.com)$|^enka\.network$|^p5x\.iant\.kr$")
+RELAY_HOSTS = re.compile(r"(^|\.)(hoyoverse\.com|mihoyo\.com)$|^enka\.network$|^p5x\.iant\.kr$|^gmserver-api\.aki-game2\.(net|com)$")
 
 
 class RelayIn(BaseModel):
     url: str = Field(max_length=4000)
+    json_body: Optional[dict] = Field(default=None, alias="json")
 
 
 # Read-only relay for browser CORS limits: allow-listed official/community APIs, nothing stored or logged.
@@ -110,7 +112,8 @@ async def relay(body: RelayIn):
         raise HTTPException(400, "Domaine non autorisé")
     try:
         async with httpx.AsyncClient(timeout=20, follow_redirects=False) as c:
-            r = await c.get(body.url, headers={"User-Agent": "GachaDesk/1.0", "Accept": "application/json"})
+            h = {"User-Agent": "GachaDesk/1.0", "Accept": "application/json"}
+            r = await (c.post(body.url, json=body.json_body, headers=h) if body.json_body is not None else c.get(body.url, headers=h))
     except httpx.HTTPError:
         raise HTTPException(502, "Service distant injoignable")
     if len(r.content) > 5_000_000:

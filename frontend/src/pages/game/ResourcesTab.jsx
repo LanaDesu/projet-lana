@@ -115,14 +115,16 @@ export function AutoSync({ gameId, gs, onDone }) {
       <div className="flex items-center gap-2 flex-wrap"><RefreshCw size={16} className="accent" /><span className="font-semibold">Récupération automatique de la pity</span>
         <span className={`chip ${desktop ? "chip-ok" : "chip-warn"}`} data-testid="auto-sync-mode">{desktop ? "Application Windows : automatique" : "Navigateur : lien à coller"}</span></div>
       <div className="text-xs muted">
-        {gameId === "p5x"
+        {gameId === "wuwa"
+          ? "Ouvrez l'historique d'invocation dans Wuthering Waves (PC) : l'application lit le lien dans le journal du jeu (Client.log), puis interroge l'API officielle de Kuro Games en lecture seule. Le lien donne aussi votre UID. Kuro ne propose ni connexion de compte ni profil public."
+          : gameId === "p5x"
           ? "Ouvrez l'historique des invocations dans P5X (PC) : l'application lit le lien dans le journal du jeu (méthode lufel.net / P5X_Gacha_Link), puis l'envoie au service communautaire p5x.iant.kr utilisé par lufel.net pour lire l'historique."
           : "Ouvrez l'historique des vœux dans le jeu : l'application lit le lien temporaire (authkey, ~24 h) dans le cache du jeu, comme paimon.moe, puis interroge l'API officielle en lecture seule."}
         {" "}Synchronisation au lancement, chaque jour et à la fermeture du jeu. Aucun mot de passe.
         {gameId === "p5x" && <span className="block mt-1" data-testid="p5x-steam-note">Connexion Steam : non disponible. Steam ne donne accès ni à l'historique d'invocations ni au profil de P5X (ces données sont sur les serveurs du jeu) ; le lien d'historique reste la seule méthode.</span>}
       </div>
       <button className="btn btn-primary btn-sm w-full" disabled={!!busy || (!desktop && !gs.historyLink)} onClick={() => run(false)} data-testid="auto-sync-btn">{busy || (desktop ? "Synchroniser maintenant" : "Resynchroniser avec le dernier lien")}</button>
-      <div className="flex gap-2"><input className="inp text-xs" placeholder={gameId === "p5x" ? "https://euweb.p5xjpupd.com/… (lien d'historique)" : "https://…getGachaLog?authkey=…"} value={link} onChange={(e) => setLink(e.target.value)} data-testid="official-api-link" />
+      <div className="flex gap-2"><input className="inp text-xs" placeholder={gameId === "p5x" ? "https://euweb.p5xjpupd.com/… (lien d'historique)" : gameId === "wuwa" ? "https://aki-gm-resources-oversea.aki-game.net/aki/gacha/index.html#/record?…" : "https://…getGachaLog?authkey=…"} value={link} onChange={(e) => setLink(e.target.value)} data-testid="official-api-link" />
         <button className="btn btn-sm" disabled={!link || !!busy} onClick={() => run(true)} data-testid="official-api-btn">Utiliser ce lien</button></div>
       {PS[gameId] && !desktop && (
         <details className="text-xs"><summary className="cursor-pointer accent" data-testid="powershell-toggle">Obtenir le lien via PowerShell (Windows)</summary>
@@ -158,7 +160,7 @@ function SyncPanel({ gameId, gs }) {
           <FileUp size={18} className="accent mt-0.5" />
           <div className="flex-1">
             <div className="font-semibold">Import d'un fichier d'historique</div>
-            <div className="text-xs muted">{gameId === "p5x" ? "Export JSON de lufel.net (Pull Tracker › Exporter)." : "UIGF v3/v4 ou SRGF (paimon.moe, Star Rail Station, Starward…)."} Fusion sans doublons.</div>
+            <div className="text-xs muted">{gameId === "p5x" ? "Export JSON de lufel.net (Pull Tracker › Exporter)." : gameId === "wuwa" ? "Fichier JSON d'enregistrements d'invocation (format de l'API Kuro : cardPoolType, name, qualityLevel, time)." : gameId === "zzz" ? "UIGF v4 (ZZZ Signal Search Export, Starward, rng.moe…)." : "UIGF v3/v4 ou SRGF (paimon.moe, Star Rail Station, Starward…)."} Fusion sans doublons.</div>
           </div>
           <button className="btn btn-sm" onClick={() => ref.current.click()} data-testid="import-wish-btn">Importer</button>
           <input ref={ref} type="file" accept=".json" hidden onChange={onFile} data-testid="import-wish-input" />

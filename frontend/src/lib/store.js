@@ -35,7 +35,7 @@ function defaultGame(g) {
 export function defaultState() {
   return {
     version: 1,
-    settings: { communityArt: true, artV: 1, favorites: [], notifications: true, reminderMinutes: 60, theme: "dark", accentIntensity: 1, enabledGames: [...GAME_IDS] },
+    settings: { communityArt: true, artV: 1, favorites: [], notifications: true, reminderMinutes: 60, theme: "dark", accentIntensity: 1, enabledGames: [...GAME_IDS], gamesV: 2 },
     games: Object.fromEntries(GAME_IDS.map((id) => [id, defaultGame(GAMES[id])])),
     reminders: [],
   };
@@ -75,6 +75,7 @@ function load() {
     s.settings = { ...d.settings, ...s.settings };
     s.settings.enabledGames = s.settings.enabledGames.filter((g) => GAME_IDS.includes(g));
     if (artOld) { s.settings.communityArt = true; s.settings.artV = 1; }
+    if (s.settings.gamesV !== 2) { s.settings.enabledGames = [...new Set([...s.settings.enabledGames, "zzz", "wuwa"])]; s.settings.gamesV = 2; }
     s.settings.favorites = Array.isArray(s.settings.favorites) ? s.settings.favorites : [];
     return s;
   } catch {

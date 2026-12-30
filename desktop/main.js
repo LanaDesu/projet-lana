@@ -12,11 +12,11 @@ const ICON = path.join(__dirname, "assets", "icon.png");
 app.setAppUserModelId("app.gachadesk.desktop");
 
 // Main-process fetch (no CORS) restricted to official gacha APIs and public data sources.
-const ALLOWED = [/\.hoyoverse\.com$/, /\.mihoyo\.com$/, /^raw\.githubusercontent\.com$/, /^paimon\.moe$/, /^lufel\.net$/, /^p5x\.iant\.kr$/, /^enka\.network$/];
-ipcMain.handle("fetch-text", async (_e, url) => {
+const ALLOWED = [/\.hoyoverse\.com$/, /\.mihoyo\.com$/, /^raw\.githubusercontent\.com$/, /^paimon\.moe$/, /^lufel\.net$/, /^p5x\.iant\.kr$/, /^enka\.network$/, /^wuwawiki\.com$/, /^gmserver-api\.aki-game2\.(net|com)$/];
+ipcMain.handle("fetch-text", async (_e, url, json) => {
   const u = new URL(url);
   if (u.protocol !== "https:" || !ALLOWED.some((r) => r.test(u.hostname))) throw new Error("Domaine non autorisé");
-  const res = await net.fetch(url, { signal: AbortSignal.timeout(15000) });
+  const res = await net.fetch(url, json ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(json), signal: AbortSignal.timeout(15000) } : { signal: AbortSignal.timeout(15000) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.text();
 });
@@ -77,18 +77,38 @@ function p5xLink() {
   return null;
 }
 
+// WuWa: convene page link written in Client.log (same method as wuwatracker); install folder from MuiCache or usual paths
+const WUWA_RE = /https:\/\/aki-gm-resources(?:-oversea)?\.aki-game\.(?:net|com)\/aki\/gacha\/index\.html#\/record[^\s"'<>]*/g;
+const muiRoots = () => new Promise((resolve) => execFile("reg", ["query", "HKCU\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache"], { windowsHide: true }, (err, out) => {
+  if (err) return resolve([]);
+  resolve([...new Set((out.match(/[A-Za-z]:\\[^\r\n]*?\\Wuthering Waves[^\r\n]*?\.exe/gi) || []).map((p) => p.replace(/\\(Client\\Binaries\\Win64\\)?[^\\]+\.exe$/i, "").replace(/\\Wuthering Waves Game$/i, "")))]);
+}));
+async function wuwaLink() {
+  const drives = "CDEFGH".split("").map((d) => `${d}:\\`);
+  const roots = [...(await muiRoots()), ...drives.flatMap((d) => [`${d}Wuthering Waves`, `${d}Program Files\\Wuthering Waves`, `${d}Program Files\\Epic Games\\WutheringWavesj3oFh`, `${d}SteamLibrary\\steamapps\\common\\Wuthering Waves`, `${d}Program Files (x86)\\Steam\\steamapps\\common\\Wuthering Waves`, `${d}Games\\Wuthering Waves`])];
+  for (const r of roots) for (const base of [path.join(r, "Wuthering Waves Game"), r]) {
+    for (const f of [path.join(base, "Client", "Saved", "Logs", "Client.log"), path.join(base, "Client", "Binaries", "Win64", "ThirdParty", "KrPcSdk_Global", "KRSDKRes", "KRSDKWebView", "debug.log")]) {
+      const u = lastMatch(read(f), WUWA_RE);
+      if (u) return u;
+    }
+  }
+  return null;
+}
+
 ipcMain.handle("find-history-url", async (_e, game) => {
   if (process.platform !== "win32") throw new Error("Recherche automatique disponible uniquement sous Windows");
   if (game === "genshin") return hoyoLink(["miHoYo/Genshin Impact/output_log.txt", "miHoYo/Genshin Impact/Player.log", "miHoYo/原神/output_log.txt"],
     /([A-Za-z]:\/[^\n\r]*?(?:GenshinImpact_Data|YuanShen_Data))/g, "hk4e_");
   if (game === "hsr") return hoyoLink(["Cognosphere/Star Rail/Player.log", "miHoYo/崩坏：星穹铁道/Player.log"],
     /Loading player data from ([^\n\r]+?)\/data\.unity3d/g, "hkrpg_");
+  if (game === "zzz") return hoyoLink(["miHoYo/ZenlessZoneZero/Player.log", "miHoYo/绝区零/Player.log"], /([A-Za-z]:\/[^\n\r]*?ZenlessZoneZero_Data)/g, "nap_");
   if (game === "p5x") return p5xLink();
+  if (game === "wuwa") return wuwaLink();
   return null;
 });
 
 // ---- Game process watcher: notify the UI when a game is closed (triggers a sync) ----
-const PROCS = { genshin: /^(GenshinImpact|YuanShen)\.exe$/i, hsr: /^StarRail\.exe$/i, p5x: /^(P5X|p5x_\w+)\.exe$/i };
+const PROCS = { genshin: /^(GenshinImpact|YuanShen)\.exe$/i, hsr: /^StarRail\.exe$/i, p5x: /^(P5X|p5x_\w+)\.exe$/i, zzz: /^ZenlessZoneZero\.exe$/i, wuwa: /^(Client-Win64-Shipping|Wuthering Waves)\.exe$/i };
 const running = {};
 function pollGames() {
   if (process.platform !== "win32") return;
@@ -105,7 +125,7 @@ function pollGames() {
 
 // taskbar/window icon follows the open game (official icons bundled in web/official)
 ipcMain.on("set-icon", (_e, id) => {
-  if (!["genshin", "hsr", "p5x"].includes(id) || !win) return;
+  if (!["genshin", "hsr", "p5x", "zzz", "wuwa"].includes(id) || !win) return;
   const img = nativeImage.createFromPath(path.join(__dirname, "web", "official", `${id}-icon.png`));
   if (img.isEmpty()) return;
   win.setIcon(img);
@@ -135,7 +155,7 @@ ipcMain.handle("hoyolab-roles", async () => {
     headers: { "x-rpc-language": "fr-fr", Referer: "https://www.hoyolab.com/", Origin: "https://www.hoyolab.com" }, signal: AbortSignal.timeout(15000) });
   const j = await res.json();
   if (j.retcode !== 0) throw new Error(`HoYoLAB : ${j.message}`);
-  const GAME = { 2: "genshin", 6: "hsr" };
+  const GAME = { 2: "genshin", 6: "hsr", 8: "zzz" };
   return (j.data?.list || []).filter((x) => GAME[x.game_id]).map((x) => ({ game: GAME[x.game_id], uid: String(x.game_role_id), nickname: x.nickname, level: x.level, region: x.region_name, server: x.region }));
 });
 
@@ -146,6 +166,13 @@ ipcMain.handle("hoyolab-characters", async (_e, game, uid, server) => {
   if (!/^\d{6,12}$/.test(String(uid)) || !/^[\w-]+$/.test(String(server || ""))) throw new Error("UID ou serveur inconnu : resynchronisez le compte");
   const headers = { "x-rpc-language": "fr-fr", "x-rpc-lang": "fr-fr", "x-rpc-app_version": "1.5.0", "x-rpc-client_type": "5", DS: dsOs(), Referer: "https://act.hoyolab.com/", Origin: "https://act.hoyolab.com", "Content-Type": "application/json" };
   const base = "https://bbs-api-os.hoyolab.com/game_record";
+  if (game === "zzz") {
+    const r = await session.fromPartition(HOYO).fetch(`https://sg-public-api.hoyolab.com/event/game_record_zzz/api/zzz/avatar/basic?server=${server}&role_id=${uid}`, { headers, signal: AbortSignal.timeout(20000) });
+    const z = await r.json();
+    if (z.retcode === 10102) throw new Error("Agents privés : activez l'affichage dans HoYoLAB › Confidentialité");
+    if (z.retcode !== 0) throw new Error(`HoYoLAB : ${z.message}`);
+    return (z.data?.avatar_list || []).map((c) => ({ name: c.name_mi18n || c.full_name_mi18n, rarity: c.rarity === "S" ? 5 : 4, level: c.level, cons: c.rank, img: c.role_square_url || c.hollow_icon_path, weapon: null }));
+  }
   const res = game === "genshin"
     ? await session.fromPartition(HOYO).fetch(`${base}/genshin/api/character/list`, { method: "POST", headers, body: JSON.stringify({ role_id: String(uid), server, sort_type: 1 }), signal: AbortSignal.timeout(20000) })
     : await session.fromPartition(HOYO).fetch(`${base}/hkrpg/api/avatar/info?server=${server}&role_id=${uid}&need_wiki=false`, { headers, signal: AbortSignal.timeout(20000) });

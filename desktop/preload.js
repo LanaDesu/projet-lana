@@ -1,7 +1,7 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("gachadesk", {
-  fetchText: (url) => ipcRenderer.invoke("fetch-text", url),
+  fetchText: (url, json) => ipcRenderer.invoke("fetch-text", url, json),
   setIcon: (id) => ipcRenderer.send("set-icon", id),
   findHistoryUrl: (game) => ipcRenderer.invoke("find-history-url", game),
   setAutostart: (on) => ipcRenderer.invoke("set-autostart", on),

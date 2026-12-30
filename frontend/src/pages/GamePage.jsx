@@ -22,6 +22,8 @@ const TABS = [
   { id: "dailies", label: "Missions & rappels", C: DailiesTab, I: ListChecks },
 ];
 
+const CREDIT = { genshin: "© HoYoverse — genshin.hoyoverse.com", hsr: "© HoYoverse — hsr.hoyoverse.com", zzz: "© HoYoverse — zenless.hoyoverse.com (App Store / annonces officielles)", wuwa: "© Kuro Games — wutheringwaves.kurogames.com (Steam / App Store)", p5x: "© SEGA / ATLUS / Perfect World — persona5x.com" };
+
 export default function GamePage() {
   const { gameId } = useParams();
   const { state } = useStore();
@@ -60,7 +62,7 @@ export default function GamePage() {
           ))}
         </nav>
         <div className="mt-6 rise" key={`${gameId}-${tab}`}><T gameId={gameId} game={game} gs={gs} /></div>
-        <p className="text-[10px] muted mt-8" data-testid="official-art-credit">Visuels : illustration et icône officielles ({gameId === "p5x" ? "© SEGA / ATLUS / Perfect World — persona5x.com" : `© HoYoverse — ${gameId === "hsr" ? "hsr.hoyoverse.com" : "genshin.hoyoverse.com"}`}). Remplaçables dans Paramètres › Visuels officiels.</p>
+        <p className="text-[10px] muted mt-8" data-testid="official-art-credit">Visuels : illustration et icône officielles ({CREDIT[gameId]}). Remplaçables dans Paramètres › Visuels officiels.</p>
       </div>
     </div>
   );

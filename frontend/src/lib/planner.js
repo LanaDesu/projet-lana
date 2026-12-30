@@ -1,9 +1,11 @@
 import * as G from "@/data/genshin";
 import * as H from "@/data/hsr";
 import * as P from "@/data/p5x";
+import * as Z from "@/data/zzz";
+import * as W from "@/data/wuwa";
 import { getHsrPack, hsrRequirements, hsrCharByName } from "@/lib/hsrPack";
 
-export const DATA = { genshin: G, hsr: H, p5x: P };
+export const DATA = { genshin: G, hsr: H, p5x: P, zzz: Z, wuwa: W };
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 export function defaultPlan(gameId, charId, customChar) {

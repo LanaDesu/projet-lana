@@ -18,6 +18,10 @@ export async function syncAccount(id, state, update) {
     saveSteam(update, await steamApi().profile(st.steamid));
     return "Profil Steam relu (UID et niveau P5X non fournis par Steam)";
   }
+  if (id === "wuwa") {
+    if (state.games.wuwa.account?.uid) return "UID lu depuis le lien d'historique (Kuro ne fournit pas de profil public)";
+    throw new Error("Pas de connexion de compte Kuro : synchronisez l'historique (Ressources) pour lire l'UID, ou saisissez-le (crayon)");
+  }
   if (state.settings.hoyolab?.linked && hoyolabAvailable() && (await hoyolabStatus().catch(() => false))) {
     const roles = await applyHoyolabRoles(update, id).catch(() => null);
     const r = roles?.find((x) => x.game === id && (!state.games[id].account?.uid || x.uid === state.games[id].account.uid)) || roles?.find((x) => x.game === id);
@@ -61,12 +65,12 @@ export function SyncBar() {
     setBusy(false);
   };
   const connect = async () => {
-    if (linked) return toast("HoYoLAB est déjà lié", { description: "Genshin et Star Rail sont relus avec « Tout synchroniser »." });
+    if (linked) return toast("HoYoLAB est déjà lié", { description: "Genshin, Star Rail et ZZZ sont relus avec « Tout synchroniser »." });
     try {
       if (!(await hoyolabLogin())) return toast("Connexion annulée");
       setLinked(true);
       const roles = await applyHoyolabRoles(update);
-      toast.success("Compte HoYoLAB lié", { description: roles.map((r) => `${GAMES[r.game].short} ${r.nickname} · niv. ${r.level}`).join(" · ") || "Aucun compte Genshin/HSR trouvé" });
+      toast.success("Compte HoYoLAB lié", { description: roles.map((r) => `${GAMES[r.game].short} ${r.nickname} · niv. ${r.level}`).join(" · ") || "Aucun compte Genshin/HSR/ZZZ trouvé" });
     } catch (e) { toast.error("HoYoLAB", { description: e.message }); }
   };
   const disconnect = async () => { await hoyolabLogout(); setLinked(false); update((s) => { s.settings.hoyolab = { linked: false }; }); toast("Compte HoYoLAB délié"); };

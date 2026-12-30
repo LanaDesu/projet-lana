@@ -5,7 +5,7 @@ import { Section, Empty } from "@/components/kit";
 import GameLogo, { Portrait, RARITY_COLOR } from "@/components/GameLogo";
 import { SyncButton } from "@/components/SyncControls";
 
-const CONS = { genshin: "C", hsr: "E" };
+const CONS = { genshin: "C", hsr: "E", zzz: "M", wuwa: "S" };
 
 // owned characters without level: pulled in the wish history or ticked "possédé"
 function fromHistory(g) {
@@ -18,6 +18,7 @@ function fromHistory(g) {
 function limitation(id, roster) {
   if (roster?.error) return `Dernière lecture HoYoLAB échouée : ${roster.error}. ${roster.list ? "Liste précédente affichée." : "Affichage basé sur l'historique de vœux, sans niveau."}`;
   if (roster) return null;
+  if (id === "wuwa") return "Kuro Games ne fournit aucune API de liste de personnages : seuls les résonateurs de l'historique d'invocation et ceux cochés « possédé » sont affichés, sans niveau.";
   if (id === "p5x") return "Aucune source officielle ne donne la liste des personnages P5X (Steam ne la fournit pas) : seuls les personnages de l'historique importé et ceux cochés « possédé » sont affichés, sans niveau.";
   return hoyolabAvailable()
     ? "Liez HoYoLAB puis synchronisez le compte pour obtenir tous vos personnages avec leur niveau. En attendant : historique de vœux, sans niveau."
