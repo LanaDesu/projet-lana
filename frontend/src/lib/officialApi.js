@@ -68,9 +68,15 @@ export async function fetchOfficialHistory(gameId, link, onProgress) {
     for (let page = 1; page < 500; page++) {
       q.set(cfg.typeParam || "gacha_type", type); q.set("page", String(page)); q.set("size", "20"); q.set("end_id", end);
       if (gameId === "genshin") q.set("init_type", type);
+      if (gameId === "zzz") { // ZZZ: pool id x001 for the base channels; rerun channels 102/103 use the base type 2/3
+        const t = Number(type) > 100 ? String(Number(type) - 100) : type;
+        q.set("init_log_gacha_base_type", t);
+        if (Number(type) > 100) { q.delete("gacha_type"); q.delete("init_log_gacha_type"); } else { q.set("gacha_type", `${type}001`); q.set("init_log_gacha_type", `${type}001`); }
+      }
       if (!q.get("game_biz")) q.set("game_biz", `${BIZ[gameId]}global`);
       const res = JSON.parse(await getText(`${base}?${q.toString()}`));
-      if (res.retcode !== 0) throw new Error(res.retcode === -101 ? "Lien expiré (valable ~24 h) : rouvrez l'historique des vœux dans le jeu" : res.retcode === -100 ? "Lien invalide (authkey incorrecte) : recopiez le lien complet depuis le jeu" : `API : ${res.message}`);
+      if (res.retcode !== 0 && Number(type) > 100 && ![-100, -101].includes(res.retcode)) break; // rerun channel not available on this server
+      if (res.retcode !== 0) throw new Error(res.retcode === -101 ? "Lien expiré (valable ~24 h) : rouvrez l'historique des vœux dans le jeu" : res.retcode === -100 || /base64|authkey/i.test(res.message || "") ? "Lien invalide (authkey incorrecte) : recopiez le lien complet depuis le jeu" : `API : ${res.message}`);
       const rows = (res.data?.list || []).map((r) => (cfg.typeParam ? { ...r, real_gacha_type: type } : r));
       list.push(...rows);
       onProgress?.(list.length, type);

@@ -168,7 +168,7 @@ ipcMain.handle("hoyolab-characters", async (_e, game, uid, server) => {
   const headers = { "x-rpc-language": "fr-fr", "x-rpc-lang": "fr-fr", "x-rpc-app_version": "1.5.0", "x-rpc-client_type": "5", DS: dsOs(), Referer: "https://act.hoyolab.com/", Origin: "https://act.hoyolab.com", "Content-Type": "application/json" };
   const base = "https://bbs-api-os.hoyolab.com/game_record";
   if (game === "zzz") {
-    const r = await session.fromPartition(HOYO).fetch(`https://sg-public-api.hoyolab.com/event/game_record_zzz/api/zzz/avatar/basic?server=${server}&role_id=${uid}`, { headers, signal: AbortSignal.timeout(20000) });
+    const r = await session.fromPartition(HOYO).fetch(`https://sg-act-nap-api.hoyolab.com/event/game_record_zzz/api/zzz/avatar/basic?server=${server}&role_id=${uid}`, { headers, signal: AbortSignal.timeout(20000) });
     const z = await r.json();
     if (z.retcode === 10102) throw new Error("Agents privés : activez l'affichage dans HoYoLAB › Confidentialité");
     if (z.retcode !== 0) throw new Error(`HoYoLAB : ${z.message}`);

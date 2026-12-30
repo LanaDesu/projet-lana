@@ -7,7 +7,7 @@ const STANDARD_5 = {
 const TYPES = {
   genshin: { char: ["301", "400"], weapon: ["302"], chronicled: ["500"], standard: ["200"], beginner: ["100"] },
   hsr: { char: ["11"], lc: ["12"], standard: ["1"], beginner: ["2"] },
-  zzz: { char: ["2"], weapon: ["3"], standard: ["1"], bangboo: ["5"], char_rerun: ["102"], weapon_rerun: ["103"] },
+  zzz: { char: ["2", "102"], weapon: ["3", "103"], standard: ["1"], bangboo: ["5"] },
   wuwa: { char: ["1"], weapon: ["2"], standard: ["3"], standard_weapon: ["4"], beginner: ["5", "6", "7"] },
   p5x: { char: ["Fortune"], weapon: ["Weapon"], standard: ["Gold"], confirmed: ["Confirmed"], weapon_confirmed: ["Weapon_Confirmed"], beginner: ["Newcomer"] },
 };
