@@ -31,7 +31,7 @@ jobs:
         env:
           CI: false
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: yarn release -c.publish.provider=github -c.publish.releaseType=release -c.publish.owner=${{ github.repository_owner }} -c.publish.repo=${{ github.event.repository.name }}
+        run: yarn release
       - uses: actions/upload-artifact@v4
         with:
           name: GachaDesk-Setup

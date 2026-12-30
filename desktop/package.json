@@ -38,6 +38,8 @@
     },
     "publish": {
       "provider": "github",
+      "owner": "LanaDesu",
+      "repo": "projet-lana",
       "releaseType": "release"
     }
   },
