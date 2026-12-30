@@ -2,7 +2,7 @@
   "name": "gachadesk",
   "productName": "GachaDesk",
   "version": "1.0.0",
-  "description": "Suivi des ressources et objectifs d'invocation — Genshin Impact, Honkai: Star Rail, Persona 5: The Phantom X",
+  "description": "Suivi des ressources et objectifs d'invocation — Genshin Impact, Honkai: Star Rail, Persona 5: The Phantom X, Zenless Zone Zero, Wuthering Waves",
   "main": "main.js",
   "author": "GachaDesk",
   "scripts": {
@@ -36,12 +36,10 @@
       "createDesktopShortcut": true,
       "deleteAppDataOnUninstall": false
     },
-    "publish": [
-      {
-        "provider": "github",
-        "releaseType": "release"
-      }
-    ]
+    "publish": {
+      "provider": "github",
+      "releaseType": "release"
+    }
   },
   "dependencies": {
     "electron-updater": "^6.3.9"
