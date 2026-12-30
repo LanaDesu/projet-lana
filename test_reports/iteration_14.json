@@ -1,0 +1,41 @@
+{
+  "summary": "Frontend testing of the Touhou LostWord (tlw) addition at 1920x1080 on the public URL. Working: the migration for existing users (5 games, gamesV:2, no gamesV2 -> tlw added, gamesV2=3, nav-game-tlw shown); the TLW page (icon, background, credit line, all 6 tabs); Resources (4 currencies, saving 4567 gives 152 pulls and survives a reload, no pity/sync/auto-sync sections, no-history-section/no-history-note and currency-history-section present); adding a banner by hand (it appears in the list and in the calendar); Goals (a TLW goal costs 4500 Cristaux divins for 150 pulls); Mes personnages (roster-limit-tlw note, datalist of 468 wiki units, a wiki unit gets its portrait and wiki info, free names show 'absent du wiki', level/lb/aw saved after reload, adding the same unit twice is blocked, remove works); Explore ('Reimu' finds 13 TLW units with icons, filter-game-tlw present); Dashboard (dash-card-tlw, compare-row-tlw, dash-sync-tlw shows a clear manual-entry message both without and with a UID); the account pencil (nickname, UID, level 150 saved after reload); export/import (tlw included, the imported change is applied); regression on Genshin/HSR/P5X/ZZZ/WuWa (pity, sync and resource sections present, banner databases load: 229/142/52/88/191 banners, no fetch errors). One CRITICAL failure: the automatic TLW banner list never loads in the web version.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/relay", "issue": "RELAY_HOSTS does not allow touhoulostword.wiki.gg (returns 400 'Domaine non autorisé'), so the browser cannot route the TLW prayer fetch through the relay."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "BannersTab (tlw) / bannerData.js SOURCES.tlw", "issue": "The automatic prayer list never loads in the browser: 'Échec de la mise à jour automatique : Failed to fetch', 0 banners, banner-group-unknown ('Dates inconnues') is never shown. RCA: wiki.gg (Cloudflare) answers every browser user agent (Chrome, Firefox, even 'Mozilla/5.0') with a 403 'Just a second...' challenge page that has no Access-Control-Allow-Origin header. The console shows a CORS block. Non-browser user agents (curl, python-requests, 'GachaDesk/1.0') get 200 with CORS '*'. This will fail for real users too, not only in headless tests.", "selector": "[data-testid=banner-group-unknown]", "priority": "CRITICAL"}
+    ],
+    "integration_issues": [
+      {"flow": "Goals tlw suggestions", "issue": "The goal-name-input datalist (catalog-tlw) has 0 options because it is built only from the banner database (which is empty, see above). The 468 data-pack units are not offered, unlike the Characters page.", "affected_selectors": ["[data-testid=goal-name-input]"]}
+    ],
+    "design_issues": [
+      {"screen": "Mes personnages > TLW manual roster cards", "issues": ["The Niv./Percées/Éveil number inputs are squeezed to about 22px wide (w-12 is overridden by flex shrink inside the 260px card), so values like '80' are barely readable. Put the inputs on a wider row or use shrink-0 with a fixed width."]},
+      {"screen": "Explore search results / Dashboard TLW card", "issues": ["TLW units show 'TLW · 5★' and the 5★/4★ rarity filters apply, but TLW has no star rarity (data/tlw.js sets rarity 5 on every unit as a placeholder). This shows invented data; hide the rarity for tlw.", "The Dashboard TLW card shows 'Pity 0' although TLW has no pity tracking (noHistory). Hide it."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "CRITICAL: make the TLW banner fetch work in the web build. Add touhoulostword.wiki.gg to RELAY_HOSTS in backend/server.py (the relay's 'GachaDesk/1.0' user agent gets 200) and, in the browser, send SOURCES.tlw through lib/net.js (/api/relay) instead of a direct fetch. Then retest that 'Dates inconnues' lists the prayers (parsing the current wikitext gives 561 entries).",
+    "Fix the 18 duplicate banner ids produced by SOURCES.tlw (the same prayer name appears in several sections; the id is built from the name only). Add the category or an index to the id. Also consider skipping non-prayer rows such as 'Event Story Card Exchange Ema Fragments' and 'New Year Exchange Ema Packs' (Anniversary section).",
+    "Goals tab for tlw: also fill the datalist with DATA.tlw.CHARACTERS so it does not depend on the banner database.",
+    "Widen the manual roster number inputs (manual-level-*, manual-lb-*, manual-aw-*).",
+    "Hide the star rarity and the 'Pity' line for tlw (Explore, Dashboard)."
+  ],
+  "critical_code_review_comments": [
+    "bannerData.js fetchBannerDb uses a direct fetch for tlw in the browser, but the wiki.gg anti-bot challenge blocks browser user agents, so it needs the backend relay like the other CORS-restricted sources.",
+    "Characters.jsx ManualRoster: the slug n.replace(/\\W+/g,'-') makes the same data-testid for different units, e.g. 'Reimu Hakurei (Cf1)' and 'Reimu Hakurei (Cf1＃)'. The React key is the name, so this only breaks testids.",
+    "ManualRoster set(): Math.min(max, e.target.value) on an empty string gives 0, so clearing the level field sets level 0 (min=0). Consider a minimum level of 1."
+  ],
+  "updated_files": ["/app/test_reports/iteration_14.json"],
+  "success_rate": {"backend": "not tested (frontend only)", "frontend": "about 92% (1 critical failure out of 10 feature areas)"},
+  "seed_data_creation": "None in the database. All data was in browser localStorage of throwaway Playwright contexts (TEST_ banner, TEST_Free Unit, TEST_Gensokyo account), which was discarded at the end of each session.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Each browser_automation call starts with fresh localStorage. To simulate an existing user, edit gachadesk:v1 (5 games, gamesV:2, delete gamesV2 and games.tlw) and reload. TLW banner DB: localStorage games.tlw.bannerDb. In the browser it currently fails with a CORS error caused by the wiki.gg Cloudflare 403 challenge. Check with: curl -A 'Mozilla/5.0' <prayer url> (403) and curl -A 'GachaDesk/1.0' (200). Account level input testid: account-level-tlw (text input). The other 5 games' banner DBs load fine.",
+  "rca of the issue": "Reproduction: open /#/game/tlw, then the Bannières tab. After about 1 s the error 'Échec de la mise à jour automatique : Failed to fetch' appears and there are 0 banners. Root cause: touhoulostword.wiki.gg sits behind a Cloudflare bot challenge that returns 403 HTML without CORS headers to any browser-like user agent, so the browser blocks the cross-origin read. Mitigation: proxy the request through the existing /api/relay (allow the host there) when window.gachadesk is not available. The Electron desktop build may already work through window.gachadesk.fetchText (not testable here)."
+}

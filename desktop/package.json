@@ -2,7 +2,7 @@
   "name": "gachadesk",
   "productName": "GachaDesk",
   "version": "1.0.0",
-  "description": "Suivi des ressources et objectifs d'invocation — Genshin Impact, Honkai: Star Rail, Persona 5: The Phantom X, Zenless Zone Zero, Wuthering Waves",
+  "description": "Suivi des ressources et objectifs d'invocation — Genshin Impact, Honkai: Star Rail, Persona 5: The Phantom X, Zenless Zone Zero, Wuthering Waves, Touhou LostWord",
   "main": "main.js",
   "author": "GachaDesk",
   "scripts": {

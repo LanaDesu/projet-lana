@@ -1,3 +1,4 @@
+import { getText } from "@/lib/net";
 import { extractLiteral } from "@/lib/literal";
 import { parseDate, daysUntil } from "@/lib/forecast";
 
@@ -123,7 +124,7 @@ export function applyDb(g, db) {
   }
 }
 
-export const SCHEMA = { genshin: 2, hsr: 3, p5x: 3, zzz: 1, wuwa: 4, tlw: 1 };
+export const SCHEMA = { genshin: 2, hsr: 3, p5x: 3, zzz: 1, wuwa: 4, tlw: 2 };
 
 export const SOURCES = {
   genshin: {
@@ -252,7 +253,8 @@ SOURCES.tlw = {
   label: "Touhou LostWord Wiki (wiki.gg, liste sans dates)",
   urls: { prayers: "https://touhoulostword.wiki.gg/api.php?action=parse&page=Prayer&prop=wikitext&format=json&origin=*" },
   async load(fetchText) {
-    const t = JSON.parse(await fetchText(this.urls.prayers)).parse?.wikitext?.["*"] || "";
+    // wiki.gg blocks browser user agents: web build goes through the site relay, desktop through Electron
+    const t = JSON.parse(await (window.gachadesk?.fetchText ? fetchText(this.urls.prayers) : getText(this.urls.prayers))).parse?.wikitext?.["*"] || "";
     const lim = t.split(/===\s*Limited Time Prayers\s*===/)[1] || "";
     const out = [];
     let cls = "";
@@ -262,7 +264,9 @@ SOURCES.tlw = {
       const m = /^\*\s*\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/.exec(line);
       if (!m) continue;
       const name = (m[2] || m[1]).trim();
-      out.push({ id: `tlw-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, name, type: "char", category: cls, start: "", end: "", status: "officiel", dateEstimated: false, source: "Touhou LostWord Wiki", items: [] });
+      const id = `tlw-${cls.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+      if (out.some((b) => b.id === id)) continue;
+      out.push({ id, name, type: "char", category: cls, start: "", end: "", status: "officiel", dateEstimated: false, source: "Touhou LostWord Wiki", items: [] });
     }
     return out;
   },

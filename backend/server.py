@@ -96,7 +96,7 @@ from fastapi.responses import Response
 
 logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("httpcore").setLevel(logging.WARNING)
-RELAY_HOSTS = re.compile(r"(^|\.)(hoyoverse\.com|mihoyo\.com)$|^enka\.network$|^p5x\.iant\.kr$|^gmserver-api\.aki-game2\.(net|com)$")
+RELAY_HOSTS = re.compile(r"(^|\.)(hoyoverse\.com|mihoyo\.com)$|^enka\.network$|^p5x\.iant\.kr$|^gmserver-api\.aki-game2\.(net|com)$|^touhoulostword\.wiki\.gg$")
 
 
 class RelayIn(BaseModel):

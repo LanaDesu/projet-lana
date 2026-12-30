@@ -17,7 +17,8 @@ ipcMain.handle("fetch-text", async (_e, url, json) => {
   const u = new URL(url);
   if (u.protocol !== "https:" || !ALLOWED.some((r) => r.test(u.hostname))) throw new Error("Domaine non autorisé");
   const signal = AbortSignal.timeout(u.hostname === "p5x.iant.kr" ? 300000 : 15000); // the P5X history service can take minutes
-  const res = await net.fetch(url, json ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(json), signal } : { signal });
+  const ua = u.hostname.endsWith("wiki.gg") ? { "User-Agent": "GachaDesk/1.0" } : {}; // wiki.gg challenges browser user agents
+  const res = await net.fetch(url, json ? { method: "POST", headers: { "Content-Type": "application/json", ...ua }, body: JSON.stringify(json), signal } : { headers: ua, signal });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.text();
 });
@@ -126,7 +127,7 @@ function pollGames() {
 
 // taskbar/window icon follows the open game (official icons bundled in web/official)
 ipcMain.on("set-icon", (_e, id) => {
-  if (!["genshin", "hsr", "p5x", "zzz", "wuwa"].includes(id) || !win) return;
+  if (!["genshin", "hsr", "p5x", "zzz", "wuwa", "tlw"].includes(id) || !win) return;
   const img = nativeImage.createFromPath(path.join(__dirname, "web", "official", `${id}-icon.png`));
   if (img.isEmpty()) return;
   win.setIcon(img);

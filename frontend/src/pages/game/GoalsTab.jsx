@@ -2,7 +2,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Play, Plus, Trash2, CheckCircle2, RotateCcw } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { TIERS } from "@/lib/games";
+import { TIERS, GAMES } from "@/lib/games";
+import { DATA } from "@/lib/planner";
 import { goalCalc } from "@/lib/goals";
 import { allBanners, phaseOf, itemCatalog } from "@/lib/bannerData";
 import { addGoalFromItem, removeGoal, setOwned, findGoal, completeGoal, PRIORITIES, prio } from "@/lib/goalOps";
@@ -84,7 +85,7 @@ function GoalCard({ gameId, gs, goal }) {
 
 function AddGoal({ gameId, gs }) {
   const { update } = useStore();
-  const catalog = itemCatalog(gs).filter((i) => i.rarity === 5);
+  const catalog = [...itemCatalog(gs).filter((i) => i.rarity === 5), ...(GAMES[gameId].noHistory ? DATA[gameId].CHARACTERS : [])];
   const [name, setName] = useState("");
   const [kind, setKind] = useState("char");
   const add = () => {
