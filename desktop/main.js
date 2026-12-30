@@ -157,8 +157,28 @@ ipcMain.handle("hoyolab-roles", async () => {
     headers: { "x-rpc-language": "fr-fr", Referer: "https://www.hoyolab.com/", Origin: "https://www.hoyolab.com" }, signal: AbortSignal.timeout(15000) });
   const j = await res.json();
   if (j.retcode !== 0) throw new Error(`HoYoLAB : ${j.message}`);
-  const GAME = { 2: "genshin", 6: "hsr", 8: "zzz" };
-  return (j.data?.list || []).filter((x) => GAME[x.game_id]).map((x) => ({ game: GAME[x.game_id], uid: String(x.game_role_id), nickname: x.nickname, level: x.level, region: x.region_name, server: x.region }));
+  // HoYoLAB's game_record card uses numeric game_id values, while some
+  // account-role responses expose game_biz instead. Accept both formats so
+  // ZZZ (nap_global) is not silently discarded when its card shape differs.
+  const gameForRole = (role) => {
+    const id = Number(role.game_id);
+    const biz = String(role.game_biz || role.game_biz_type || "").toLowerCase();
+    if (id === 2 || biz.startsWith("hk4e_")) return "genshin";
+    if (id === 6 || biz.startsWith("hkrpg_")) return "hsr";
+    if (id === 8 || biz.startsWith("nap_")) return "zzz";
+    return null;
+  };
+  return (j.data?.list || [])
+    .filter((x) => x.has_role !== false && (x.game_role_id || x.game_uid))
+    .map((x) => ({
+      game: gameForRole(x),
+      uid: String(x.game_role_id || x.game_uid),
+      nickname: x.nickname,
+      level: x.level,
+      region: x.region_name || x.region,
+      server: x.region,
+    }))
+    .filter((x) => x.game && x.uid);
 });
 
 // owned characters from the HoYoLAB battle chronicle (same session cookie; needs "show characters" public in HoYoLAB privacy)
