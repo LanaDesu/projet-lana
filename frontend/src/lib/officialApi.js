@@ -29,7 +29,7 @@ async function fetchWuwa(link, onProgress) {
     onProgress?.(list.length, String(type));
     await sleep(300);
   }
-  if (!list.length) return [];
+  if (!list.length) throw new Error("Aucun enregistrement renvoyé par Kuro : lien expiré ou historique vide (~6 mois conservés). Rouvrez l'historique d'invocation dans le jeu puis réessayez.");
   return parseWuwaRecords(list, { uid: p.playerId });
 }
 // P5X: the game's history page link is resolved through the community service used by lufel.net

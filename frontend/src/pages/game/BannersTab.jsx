@@ -29,7 +29,7 @@ export function ItemChip({ gameId, gs, item, banner }) {
       style={{ borderColor: goal ? "var(--accent)" : "var(--line)", background: item.rarity === 5 ? "color-mix(in srgb, var(--accent) 8%, transparent)" : "transparent" }} data-testid={`item-${banner?.id}-${item.id}`}>
       <Portrait game={gameId} name={item.name} img={item.img} size={26} rarity={item.rarity} fallback={<span style={{ color: item.rarity === 5 ? "var(--accent)" : "#b9a6ff" }}>{item.rarity}★</span>} />
       <span className={owned ? "opacity-60" : ""}>{item.name}</span>
-      {item.kind === "weapon" && <span className="text-[10px] muted">{gameId === "hsr" ? "cône" : "arme"}</span>}
+      {item.kind === "weapon" && <span className="text-[10px] muted">{gameId === "hsr" ? "cône" : gameId === "zzz" ? "moteur-W" : "arme"}</span>}
       {owned && <span className="chip chip-ok !py-0">Possédé</span>}
       {p && <span className={`chip ${p.cls} !py-0`}>{p.label}</span>}
       <button className="btn btn-ghost btn-sm !px-1.5" title={owned ? "Marquer non possédé" : "Marquer possédé"} onClick={() => update((s) => setOwned(s, gameId, item.name, !owned))} data-testid={`own-toggle-${item.id}`}><Check size={13} /></button>

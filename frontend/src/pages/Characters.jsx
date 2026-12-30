@@ -1,6 +1,7 @@
 import { GAMES } from "@/lib/games";
 import { useStore } from "@/lib/store";
 import { hoyolabAvailable } from "@/lib/hoyolab";
+import { allBanners } from "@/lib/bannerData";
 import { Section, Empty } from "@/components/kit";
 import GameLogo, { Portrait, RARITY_COLOR } from "@/components/GameLogo";
 import { SyncButton } from "@/components/SyncControls";
@@ -41,6 +42,7 @@ function Card({ id, c }) {
 }
 
 function GameRoster({ id, g }) {
+  allBanners(g); // registers banner portraits (ZZZ / WuWa / P5X) for names coming from the history
   const roster = g.roster?.list ? g.roster : null;
   const list = (roster ? roster.list : fromHistory(g)).slice().sort((a, b) => (b.rarity || 0) - (a.rarity || 0) || (b.level || 0) - (a.level || 0));
   const note = limitation(id, g.roster);

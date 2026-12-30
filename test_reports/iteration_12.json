@@ -1,0 +1,47 @@
+{
+  "summary": "Frontend tests (Playwright, desktop 1920x1080) for adding ZZZ + WuWa, plus a curl of POST /api/relay. Most features work: banners (ZZZ GachaPoint-Data v3.4 ph1 Sunbringer/Robin + W-Engine, upcoming phase 2 Alice/Kafka, standard; WuWa Wiki v4.0 Anna + weapon banners, portraits load with none broken), resources/currencies/pity cards, manual entry reaching the dashboard wallet, link error toasts, ZZZ UIGF v4 import (Ellen counted as 5★, Anby as 4★, pity 1, UID 1300000001), WuWa file import, goals with cost, the /characters sections with limit notes, explore search/calendar/colors, Tout synchroniser, and the Genshin/HSR/P5X regression. One CRITICAL bug: the migration for existing users never adds zzz/wuwa to the sidebar.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/relay (Kuro gmserver-api)", "issue": "Works: a JSON body is forwarded and returns {code:0,data:[]}, and a domain not on the allow-list returns 400 'Domaine non autorisé'. Kuro answers code 0 with empty data even for fake or expired playerId/recordId, so the app cannot tell an expired link apart from an empty history (see frontend issue)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "store.js load() gamesV migration", "issue": "Existing users do NOT get ZZZ/WuWa. At line 75, settings = {...d.settings, ...s.settings}, and defaultState sets gamesV:2. An old saved state has no gamesV, so it inherits gamesV=2 from the defaults and the check at line 78 (gamesV !== 2) never fires. Reproduced: localStorage {settings:{enabledGames:['genshin','hsr','p5x']}} -> after reload there is no nav-game-zzz or nav-game-wuwa, and the stored settings show gamesV=2 with enabledGames still the 3 old games. New users (empty localStorage) do see both games. Fix: read const gamesOld = s.settings?.gamesV !== 2 BEFORE the merge, as is already done for artOld.", "selector": "[data-testid=nav-game-zzz], [data-testid=nav-game-wuwa]", "priority": "CRITICAL"},
+      {"component": "WuWa AutoSync (fetchWuwa)", "issue": "A well-formed but fake or expired aki-gm-resources link shows a success toast 'Pity synchronisée · 0 nouveau(x) vœu(x)' and a ✓ status, because Kuro returns code 0 with empty data. Suggest a warning when all 7 pools are empty, e.g. 'aucun enregistrement : lien expiré ?'.", "selector": "[data-testid=official-api-btn]", "priority": "MEDIUM"},
+      {"component": "ZZZ AutoSync errors", "issue": "A link that has an authkey but is invalid shows the raw English API message 'API : auth key or sign type empty'. Only retcodes -100 and -101 are translated; ZZZ seems to use other retcodes. Map this case to the French 'Lien invalide' message.", "selector": "[data-testid=official-api-btn]", "priority": "LOW"},
+      {"component": "Characters page (ZZZ/WuWa)", "issue": "Characters from imported history (Ellen Joe, Anby, Anna, Chixia) show an empty grey placeholder instead of a portrait, even though the banner data has portraits for these names.", "selector": "[data-testid^=owned-zzz-], [data-testid^=owned-wuwa-]", "priority": "LOW"},
+      {"component": "WuWa weapon items", "issue": "WuWa weapon banner items (Nightmare's Desire, Everbright Polestar, …) show the text '5★' instead of an icon, in both the Banners and Goals tabs.", "selector": "[data-testid^=item-]", "priority": "LOW"},
+      {"component": "ZZZ banners phase 2", "issue": "'Requiem Araneae' appears twice in the upcoming list: inside 'Gift of Stardust · Requiem Araneae · Practiced Perfection' and again as its own W-Engine banner. Possibly a duplicate from the data source.", "selector": "[data-testid=banner-group-upcoming]", "priority": "LOW"},
+      {"component": "WuWa goal for an owned character", "issue": "Anna was marked as owned automatically from the import (100 %, Possédé), but the cost card still says 'Il vous manque 12 777 Astrites'.", "selector": "[data-testid^=goal-cost-]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "ZZZ game header", "issues": ["The official ZZZ logo block at the top is cut off by the top edge of the page"]},
+      {"screen": "ZZZ Ressources > Synchronisation", "issues": ["The ZZZ explanation reuses the Genshin wording ('historique des vœux', 'comme paimon.moe'). ZZZ uses 'Recherche de signaux'."]},
+      {"screen": "Goals tab", "issues": ["DATE CIBLE uses the browser's native date input (mm/dd/yyyy, English format in a French interface) instead of a styled picker. This existed before."]},
+      {"screen": "Explore calendar", "issues": ["The WuWa beige color (rgba(230,205,140)) is close to Genshin's. With 'Tous les jeux', ZZZ/WuWa entries are hidden behind '+N' because only 4 entries are shown per day."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "CRITICAL: fix the store.js load() gamesV migration (compute it before merging settings) so existing users get zzz + wuwa in enabledGames",
+    "WuWa: treat an empty result across all pools from a pasted link as a warning (possibly expired link), not a success",
+    "ZZZ: translate HoYo errors with other retcodes (auth key or sign type empty) into French",
+    "Show portraits on /characters for ZZZ/WuWa characters from history; add WuWa weapon icons",
+    "Minor: ZZZ phase-2 duplicate W-Engine banner, ZZZ sync wording, header logo cut off, cost shown for owned goal"
+  ],
+  "critical_code_review_comments": [
+    "store.js:75-78: merging defaults before checking a version flag cancels the migration. The artV logic avoids this by reading artOld first; gamesV should do the same.",
+    "officialApi.js fetchWuwa: 7 sequential POSTs with a 300 ms sleep each; there is no warning when everything comes back empty, and the UID (playerId) is lost when the list is empty.",
+    "importers.js parseWuwaRecords: the id is built from ts+code+index per identical timestamp. Re-importing the same 10-pull with a different order or partial overlap can create duplicates; acceptable but fragile."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% (relay POST)", "frontend": "~88% (1 critical: existing-user migration; the rest are minor)"},
+  "seed_data_creation": "None. Only browser localStorage in Playwright sessions; temp import files are in /tmp/gd/.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Hash routes: /#/game/zzz and /#/game/wuwa. To simulate an old user: localStorage['gachadesk:v1']={version:1,settings:{enabledGames:['genshin','hsr','p5x'],artV:1,communityArt:true},games:{},reminders:[]}, reload, then check nav-game-zzz. Do not remove sonner toast DOM nodes manually: it triggers a React insertBefore crash (a test artifact, not an app bug). Test files: /tmp/gd/zzz.json and /tmp/gd/wuwa.json, the payloads from the review request.",
+  "rca of the issue": "Migration bug: load() runs s.settings = {...d.settings, ...s.settings}, and d.settings.gamesV = 2, so the merged settings always have gamesV = 2 unless the saved settings had a different value. The check if (s.settings.gamesV !== 2) is then always false for pre-existing users. Reproduce: set localStorage to old settings without gamesV and reload; the sidebar shows only 3 games. Mitigation: const gamesOld = s.settings?.gamesV !== 2; before the merge, then if (gamesOld) {...}."
+}
