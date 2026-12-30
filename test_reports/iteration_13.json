@@ -1,0 +1,33 @@
+{
+  "summary": "Frontend-only test of the iteration 13 features (desktop 1920x1080, Playwright, fresh localStorage). Everything requested works except 2 small data bugs. (1) Dashboard dash-compare: 5 rows (genshin/hsr/p5x/zzz/wuwa) show pulls now, pity, next banner and pulls at that date. The WuWa row shows 'En cours jusqu'au : Anna 14/01/2027'. Adding a goal switches the Genshin row to 'Objectif : Anastasya · 1 % · 93 en moyenne nécessaires'. Clicking a row opens /#/game/{id}. (2) currency-history-section sits below history-section in all 5 games and shows the right currency label and icon. currency-history-empty shows with 0 points. Seeding 2 primogems points renders currency-history-chart (1 area path). (3) recordHistory: 2 wallet edits on the same day leave 1 point (last value 3200). Dashboard 'Valider les missions' changes that point to 3260 (no new point). Saving in Resources adds a new day point. No page errors. (4) WuWa: 187 banners (93 char + 93 weapon + standard), versions 1.0 to 4.0. Jiyan 'Prevail the Lasting Night' 2024-05-23 and Verdant Summit 2024-05-23 are present, with the weapon icon loading. No duplicates (type+date+5★). 4.0 shows correctly as current. (5) All 6 WuWa resource icons load. (6) P5X: 52 banners, no '(x.y.z)' in names, 5.10 runs 2027-04-29 to 2027-05-12, and every dated upcoming banner has an end date. (7) P5X sync gives French errors: 'Lien invalide', 'Ce lien ne provient pas d'un serveur P5X connu', and for a bogus domain link 'P5X : Invalid URL — rouvrez…'. The empty Mes vœux message is the new text. (8) Regression: Genshin (229), HSR (142) and ZZZ (88) banners load with current and upcoming groups. No end<start in those games.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "bannerData.js SOURCES.p5x end-date fill (line ~217)", "issue": "The Version 4.13 'Tenebre Shoki' banner has an end date before its start (start 2026-11-12, end 2026-11-11, shown as '12/11/2026 → 11/11/2026'). Cause: lufel data has days:0 for Shoki and a sibling banner (Gunslinger Shun) with the same start date. The fill sets end = next.start - 1 using the sibling. Fix: fill from the next banner with a strictly later start, or copy the sibling's end when the start is the same.", "selector": "[data-testid^='banner-row-p5x-4.13']", "priority": "MEDIUM"},
+      {"component": "SOURCES.wuwa weapon icon", "issue": "Brand-new 4.0 weapon 'Nightmare's Desire' (current banner) still shows the '5★' text placeholder. The icon map only uses the history page, and the API's featured_weapon_5star has only name/name_zh. Every other weapon (reruns and past banners) has an icon.", "selector": "[data-testid^='item-ww-w-']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "P5X Bannières row subtitle", "issues": ["The subtitle repeats the version: 'Version 5.1 · v5.1 · Personnage'"]},
+      {"screen": "P5X sync error", "issues": ["Messages from the p5x.iant.kr service come through in English ('P5X : Invalid URL — …'). Consider mapping the common msg values to French."]},
+      {"screen": "Mobile 390px", "issues": ["At 390px the sidebar covers the whole viewport and the dashboard is not reachable. Not in scope (desktop app), noted only."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Fix P5X end-date fill for banners that share a start date (4.13 Shoki end < start)",
+    "Optional: find an icon for new WuWa weapons that are not on the history page (e.g. Nightmare's Desire)",
+    "Optional: drop the duplicate 'v5.1' in P5X subtitles; translate common P5X service errors"
+  ],
+  "critical_code_review_comments": [
+    "SOURCES.p5x: when r.days is 0 the end is left empty and then filled from dated[k+1], which may be a banner with the same start. Compare starts strictly.",
+    "CurrencyHistory/History: the X axis is categorical (dd/mm), so the gaps between days are not to scale and a year boundary has no year. Acceptable, but a time axis would be more accurate.",
+    "History and CurrencyHistory duplicate the chart markup: History does not reuse the new HistoryChart component (DRY)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "95%"},
+  "seed_data_creation": "None persisted. Only browser localStorage in the test contexts (seeded 2 genshin history points; added 1 Genshin goal).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Banner DBs auto-fetch on first open of the Bannières tab (about 5-8 s). Read localStorage['gachadesk:v1'].games.{id}.bannerDb.banners to check data. Upcoming/past banner rows start collapsed (click banner-toggle-{id}). Current rows are expanded. The currency chart needs 2 history points with the currencyKey (genshin primogems, hsr jades, p5x jewels, zzz polychromes, wuwa astrites)."
+}

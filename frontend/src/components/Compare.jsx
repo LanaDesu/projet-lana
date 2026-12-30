@@ -18,7 +18,7 @@ function target(id, gs) {
   if (!b) return null;
   const date = up ? b.start : b.end;
   const d = daysUntil(date);
-  return { name: b.items.filter((i) => i.rarity === 5).map((i) => i.name).join(" · "), date, pulls: d != null && d >= 0 ? project(gs, GAMES[id], d, "normal").pulls : null, banner: up ? "Prochaine bannière : " : "En cours jusqu'au : " };
+  return { name: b.items.filter((i) => i.rarity === 5).map((i) => i.name).join(" · "), date, pulls: d != null && d >= 0 ? project(gs, GAMES[id], d, "normal").pulls : null, banner: up ? "Prochaine bannière : " : "En cours (fin) : " };
 }
 
 function Row({ id, gs }) {

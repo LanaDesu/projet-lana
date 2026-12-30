@@ -123,7 +123,7 @@ export function applyDb(g, db) {
   }
 }
 
-export const SCHEMA = { genshin: 2, hsr: 3, p5x: 2, zzz: 1, wuwa: 2 };
+export const SCHEMA = { genshin: 2, hsr: 3, p5x: 3, zzz: 1, wuwa: 4 };
 
 export const SOURCES = {
   genshin: {
@@ -214,7 +214,7 @@ SOURCES.p5x = {
       prev = { start, days: r.days };
     }
     const dated = out.filter((b) => b.start && !b.permanent).sort((a, b) => a.start.localeCompare(b.start));
-    dated.forEach((b, k) => { if (!b.end && dated[k + 1]) b.end = addDays(dated[k + 1].start, -1); });
+    dated.forEach((b) => { const nx = dated.find((x) => x.start > b.start); if (!b.end && nx) b.end = addDays(nx.start, -1); });
     return out;
   },
 };
@@ -265,14 +265,15 @@ export function parseWuwaHistory(html) {
     const ver = (/class="bh-vn">([^<]+)</.exec(v) || [])[1];
     v.split('<div class="bh-p">').slice(1).forEach((p, k) => {
       const range = wwRange((/class="bh-pdates">([^<]+)</.exec(p) || [])[1]);
-      if (!ver || !range) return;
+      if (!ver) return;
       const [head, list = ""] = p.split('<ul class="bh-banners">');
       const four = [...head.matchAll(/href="\/characters\/([^/]+)\/" data-tip="([^"]+)"/g)].map((m) => ({ id: m[1], name: unesc(m[2]), rarity: 4, kind: "char", img: `${WW}/assets/characters/${m[1]}/circle-sm.webp` }));
       for (const b of list.split('<li class="bh-b"').slice(1)) {
         const c = /class="bh-bnm" href="\/characters\/([^/]+)\/">([^<]+)</.exec(b);
-        if (!c) continue;
+        const own = wwRange((/class="bh-bdates">([^<]+)</.exec(b) || [])[1]) || range;
+        if (!c || !own) continue;
         const title = unesc((/class="bh-btitle">([^<]+)</.exec(b) || [])[1] || c[2]);
-        const base = { version: ver, phase: k, start: range[0], end: range[1], status: "officiel", dateEstimated: false, source: "WuWa Wiki" };
+        const base = { version: ver, phase: k, start: own[0], end: own[1], status: "officiel", dateEstimated: false, source: "WuWa Wiki" };
         out.push({ ...base, id: `ww-h-${ver}-${k}-${c[1]}`, name: title, type: "char", items: [{ id: c[1], name: unesc(c[2]), rarity: 5, kind: "char", img: `${WW}/assets/characters/${c[1]}/circle-sm.webp` }, ...four] });
         const w = /\/assets\/game\/weapon\/(\d+)-sm\.webp[\s\S]*?Rate-up weapon<\/span>([^<]+)</.exec(b);
         if (w) out.push({ ...base, id: `ww-hw-${ver}-${k}-${c[1]}`, name: `${unesc(w[2])} (arme)`, type: "weapon", items: [{ id: w[1], name: unesc(w[2]), rarity: 5, kind: "weapon", img: `${WW}/assets/game/weapon/${w[1]}-sm.webp` }] });
@@ -293,6 +294,14 @@ SOURCES.wuwa = {
     const img = (slug) => (slug ? `${WW}/assets/characters/${slug}/circle-sm.webp` : undefined);
     const ch = (x, rarity) => ({ id: x.slug || x.name.toLowerCase().replace(/\W+/g, "_"), name: x.name, rarity, kind: "char", ...(x.slug ? { img: img(x.slug) } : {}) });
     const out = [];
+    // new weapons not yet on the history page: icon id from the featured Resonator's page data
+    await Promise.all((j.banners || []).filter((b) => b.featured_weapon_5star?.name && !wimg[norm(b.featured_weapon_5star.name)] && b.featured_5star?.[0]?.slug).map(async (b) => {
+      try {
+        const c = JSON.parse(await fetchText(`${WW}/api/v1/characters/${b.featured_5star[0].slug}.json`));
+        const w = [c.weapons?.best, ...(c.weapons?.other_5star || [])].find((x) => x && sameItem(x.name, b.featured_weapon_5star.name));
+        if (w?.id) wimg[norm(w.name)] = `${WW}/assets/game/weapon/${w.id}-sm.webp`;
+      } catch { /* icon stays a text placeholder */ }
+    }));
     for (const b of j.banners || []) {
       if (!b.start_utc || !(b.featured_5star || []).length) continue;
       const base = { version: b.version, phase: (b.phase || 1) - 1, start: b.start_utc, end: b.end_utc || "", status: "officiel", dateEstimated: false, source: "WuWa Wiki" };
